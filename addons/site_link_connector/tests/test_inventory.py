@@ -59,6 +59,15 @@ class TestSiteLinkInventory(TransactionCase):
         with self.assertRaises(UserError):
             self.Api.part_lookup('')
 
+    def test_lookup_by_internal_reference(self):
+        """Owner, 2026-11-29: the code on the box is the product's internal reference, its barcode another one."""
+        found = self.Api.part_lookup('bp-1')
+        self.assertTrue(found['found'])
+        self.assertEqual(found['id'], self.product.id)
+        self.assertEqual(found['barcode'], 'SLC-0001')
+        self.product.active = False
+        self.assertFalse(self.Api.part_lookup('BP-1')['found'], "an archived product never")
+
     def test_consume_once_per_reference(self):
         first = self.Api.part_consume('SLC-0001', 2, 'BIKE-7/REPAIR-1', note='front brake')
         self.assertFalse(first['already_done'])

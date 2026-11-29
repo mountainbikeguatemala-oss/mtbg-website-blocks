@@ -125,10 +125,24 @@ class SiteLinkApi(models.AbstractModel):
         if isinstance(product, int):
             found = Product.browse(product).exists()
         else:
-            found = Product.search([('barcode', '=', product.strip())], limit=1) if product.strip() else Product
+            found = self._site_link_product_by_code(product)
         if not found:
             raise UserError(self.env._("No product %s on this site.", product))
         return found.with_company(self.env.company)
+
+    def _site_link_product_by_code(self, code):
+        """A product (sudo) by its barcode, else by its internal reference (owner, 2026-11-29: a part whose internal
+        reference is its box's code, "4715910041840", its barcode another one: the shop's search finds it, the
+        workshop's scan did not). Exact, the letters' case aside; an archived product never."""
+        Product = self.env['product.product'].sudo()
+        code = (code or '').strip()
+        if not code:
+            return Product
+        for field in ('barcode', 'default_code'):
+            found = Product.search([(field, '=ilike', code), ('active', '=', True)], limit=1)
+            if found:
+                return found
+        return Product
 
     def _site_link_consume_location(self, company):
         """The location parts leave stock to (usage Inventory loss, like a scrap), one per company, made once."""
@@ -186,14 +200,14 @@ class SiteLinkApi(models.AbstractModel):
     @api.model
     @api.readonly
     def part_lookup(self, barcode):
-        """The product with this barcode: {'found': False, 'barcode'} when none, else its name, internal reference,
+        """The product with this barcode (else this internal reference): {'found': False, 'barcode'} when none, else its name, internal reference,
         barcode, quantity on hand, unit cost, sale price, main vendor and image address."""
         self._site_link_check_caller()
         self._site_link_require_inventory()
         if not isinstance(barcode, str) or not barcode.strip():
             raise UserError(self.env._("barcode is required (text)."))
         barcode = barcode.strip()
-        product = self.env['product.product'].sudo().search([('barcode', '=', barcode)], limit=1)
+        product = self._site_link_product_by_code(barcode)
         if not product:
             return {'found': False, 'barcode': barcode}
         product = product.with_company(self.env.company)

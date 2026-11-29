@@ -2,6 +2,13 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'site_link_connector-*'`.
 
+## 19.0.0.2.9 · 2026-11-29
+- **A part is found by its internal reference too** (owner, 2026-11-29: a brake pad's code 4715910041840 "shows up in
+  the tienda section searching, but it does not show up in the work order section"). `part_lookup` and `part_consume`
+  (a code as text) look for the barcode first, then the internal reference, exact (the letters' case aside), active
+  products only. Before, only the barcode was read: a product whose box code is its internal reference was "not in
+  the shop".
+
 ## 19.0.0.2.7 · 2026-11-20
 - Fix: `zoho_request(app, verb, path, ...)`: the HTTP method is now `verb` (it was `method`, which the caller's
   `_site_link_call(site, model, method, ...)` already takes: every call through the link failed with "got multiple
