@@ -2,6 +2,11 @@
 
 Every version of this module, newest first. Tags: `git tag -l 'mtbg_backend_ui-*'`.
 
+## 19.0.0.3.3 (2026-12-03)
+
+- **Pinch zoom on the receipt** (owner, 2026-12-03: "2-finger pinch zoom on this receipt image while having the fields available to enter all on the same page"). Shown bigger, the receipt sits in a box under half the screen, kept at the top while the fields scroll under it. Two fingers zoom in (up to 6x) at the point between them, one finger moves the zoomed photo, and pinching back under 1x returns it to its size. A tap on a zoomed-in photo does nothing; at its size it shows it smaller again.
+- Tested by the Staff App's expense tour (`mtbg_tours_logistics_staff`, `static/tests/tours/staff_app_expense.js`).
+
 ## 19.0.0.3.1 (2026-11-23)
 
 - **A page opened on one board** (owner, 2026-11-23: menus "Leads Pipeline" and "Leads to be Contacted"): an action's

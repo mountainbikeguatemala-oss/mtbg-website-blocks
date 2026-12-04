@@ -39,8 +39,11 @@
 
                 <!-- the receipt on top while the details are entered (owner, 2026-11-05); a tap shows it bigger -->
                 <div t-if="shownReceipts.length or !s.readonly" t-att-class="'o_mtbg_ef_receipts' + (state.zoom ? ' is-zoomed' : '')">
-                    <div t-foreach="shownReceipts" t-as="r" t-key="r.key" class="o_mtbg_ef_receipt">
-                        <img t-if="!r.is_pdf and r.url" t-att-src="r.url" alt="Receipt" t-on-click="toggleZoom"/>
+                    <!-- shown bigger, two fingers zoom in and one moves around, the fields still below (owner, 2026-12-03:
+                         "2-finger pinch zoom on this receipt image while having the fields available ... on the same page") -->
+                    <div t-foreach="shownReceipts" t-as="r" t-key="r.key" class="o_mtbg_ef_receipt"
+                         t-on-touchstart="onPinchStart" t-on-touchmove="onPinchMove" t-on-touchend="onPinchEnd" t-on-touchcancel="onPinchEnd">
+                        <img t-if="!r.is_pdf and r.url" t-att-src="r.url" alt="Receipt" t-on-click="onReceiptTap"/>
                         <a t-elif="r.url" t-att-href="r.url" target="_blank" class="o_mtbg_ef_doc"><i class="fa fa-file-pdf-o me-1"/><t t-esc="r.name or 'Receipt'"/></a>
                         <span t-else="" class="o_mtbg_ef_doc"><i class="fa fa-file-pdf-o me-1"/><t t-esc="r.name or 'Receipt'"/></span>
                         <button t-if="receipt.multiple and !readonly" type="button" class="btn btn-sm btn-light o_mtbg_ef_rm"

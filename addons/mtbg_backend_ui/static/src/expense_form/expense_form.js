@@ -494,6 +494,111 @@ export class MtbgExpenseForm extends Component {
 
     toggleZoom() {
         this.state.zoom = !this.state.zoom;
+        this.pinchReset();
+    }
+
+    // ------------------------------------------------------------------ pinch zoom on the receipt shown bigger
+    // (owner, 2026-12-03): two fingers zoom in at the point between them, one finger moves the zoomed photo, back to
+    // its size below 1x; the box keeps its height, so the fields stay right under it
+    pinchImg(ev) {
+        return this.state.zoom ? ev.currentTarget.querySelector("img") : null;
+    }
+
+    pinchPoint(ev, img, touches) {
+        const box = ev.currentTarget.getBoundingClientRect();
+        const pts = [...touches];
+        const x = pts.reduce((a, t) => a + t.clientX, 0) / pts.length;
+        const y = pts.reduce((a, t) => a + t.clientY, 0) / pts.length;
+        return { x: x - box.left - img.offsetLeft, y: y - box.top - img.offsetTop };
+    }
+
+    pinchApply(img) {
+        const z = this.pinch;
+        img.style.transformOrigin = "0 0";
+        img.style.transform = z.scale > 1 ? `translate(${z.x}px, ${z.y}px) scale(${z.scale})` : "";
+        img.closest(".o_mtbg_ef_receipt").classList.toggle("is-pinched", z.scale > 1);
+    }
+
+    pinchReset() {
+        this.pinch = { scale: 1, x: 0, y: 0 };
+        const img = document.querySelector(".o_mtbg_ef_receipt.is-pinched img");
+        if (img) {
+            this.pinchApply(img);
+        }
+    }
+
+    onPinchStart(ev) {
+        const img = this.pinchImg(ev);
+        if (!img) {
+            return;
+        }
+        const z = this.pinch || (this.pinch = { scale: 1, x: 0, y: 0 });
+        const t = ev.touches;
+        z.start = null;
+        z.pan = null;
+        if (t.length === 2) {
+            z.start = { dist: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1,
+                        mid: this.pinchPoint(ev, img, t), scale: z.scale, x: z.x, y: z.y };
+        } else if (t.length === 1 && z.scale > 1) {
+            z.pan = { cx: t[0].clientX, cy: t[0].clientY, x: z.x, y: z.y };
+        }
+        z.moved = false;
+    }
+
+    onPinchMove(ev) {
+        const img = this.pinchImg(ev);
+        const z = this.pinch;
+        if (!img || !z) {
+            return;
+        }
+        const t = ev.touches;
+        if (t.length === 2 && z.start) {
+            ev.preventDefault();
+            const st = z.start;
+            const dist = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+            const scale = Math.min(6, Math.max(1, st.scale * dist / st.dist));
+            const mid = this.pinchPoint(ev, img, t);
+            // the photo's point under the fingers at the start stays under them
+            const k = scale / st.scale;
+            z.x = mid.x - (st.mid.x - st.x) * k;
+            z.y = mid.y - (st.mid.y - st.y) * k;
+            z.scale = scale;
+        } else if (t.length === 1 && z.pan) {
+            ev.preventDefault();
+            z.x = z.pan.x + t[0].clientX - z.pan.cx;
+            z.y = z.pan.y + t[0].clientY - z.pan.cy;
+        } else {
+            return;
+        }
+        z.moved = true;
+        this.pinchApply(img);
+    }
+
+    onPinchEnd(ev) {
+        const img = this.pinchImg(ev);
+        const z = this.pinch;
+        if (!img || !z) {
+            return;
+        }
+        if (z.scale <= 1.02) {
+            z.scale = 1;
+            z.x = 0;
+            z.y = 0;
+            this.pinchApply(img);
+        }
+        const moved = z.moved;
+        // a finger left of two: the other carries on moving the photo
+        this.onPinchStart(ev);
+        z.moved = moved;
+        this.pinchMovedAt = Date.now();
+    }
+
+    onReceiptTap() {
+        // a tap shows it bigger or back; never right after a pinch, nor on a zoomed-in photo
+        if ((this.pinch && this.pinch.scale > 1) || Date.now() - (this.pinchMovedAt || 0) < 350 && this.pinch?.moved) {
+            return;
+        }
+        this.toggleZoom();
     }
 
     // ------------------------------------------------------------------ save, delete, cancel

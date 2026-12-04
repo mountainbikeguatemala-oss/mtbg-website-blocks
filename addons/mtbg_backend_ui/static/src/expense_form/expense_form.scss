@@ -37,7 +37,21 @@
         img { display: block; max-height: 140px; max-width: 100%; border-radius: .35rem; cursor: zoom-in; }
         .o_mtbg_ef_rm { position: absolute; top: 2px; right: 2px; padding: 0 .35rem; }
     }
-    .o_mtbg_ef_receipts.is-zoomed .o_mtbg_ef_receipt img { max-height: 70vh; cursor: zoom-out; }
+    // shown bigger (owner, 2026-12-03): a box of under half the screen, the photo inside it pinch-zoomed, the fields
+    // right below
+    .o_mtbg_ef_receipts.is-zoomed .o_mtbg_ef_receipt {
+        flex: 1 1 100%;
+        height: 45vh;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: .35rem;
+        background: rgba(0, 0, 0, .25);
+        touch-action: pan-y;
+        &.is-pinched { touch-action: none; }
+        img { max-height: 100%; max-width: 100%; cursor: zoom-out; will-change: transform; user-select: none; -webkit-user-drag: none; }
+    }
     .o_mtbg_ef_doc { display: inline-flex; align-items: center; padding: .4rem .6rem; border-radius: .35rem; background: var(--bs-tertiary-bg, #f1f3f5); }
     .o_mtbg_ef_receipt_tools { display: flex; align-items: center; gap: .35rem; margin-left: auto; }
 
@@ -140,6 +154,6 @@
     .o_mtbg_ef_opt { min-height: 48px; font-size: 16px; }
     .o_mtbg_ef_currency { min-width: 5.5rem; }
     .o_mtbg_ef_receipt img { max-height: 96px; }
-    .o_mtbg_ef_receipts.is-zoomed .o_mtbg_ef_receipt img { max-height: 70vh; }
+    .o_mtbg_ef_receipts.is-zoomed .o_mtbg_ef_receipt img { max-height: 100%; }
     .o_mtbg_ef_fields { gap: 1rem; }
 }
