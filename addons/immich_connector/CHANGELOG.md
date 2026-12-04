@@ -1,5 +1,9 @@
 # Immich Connector
 
+## 19.0.1.2.3 (2026-12-03)
+
+- **The photo server shows real progress, newest tour first** (owner, 2026-12-03: "Fix the NAS so it shows the actual progress"; today's tour showed "Gallery ready: 0 / 137" and empty previews for an hour while an older tour's photos were processed). In data/nas/app/sync.py, staging now goes newest day first (`stage_order`: latest date and day first). Each round has two passes: first every day's quick thumbnails, so each preview shows its photos within a minute of the upload, then the full processing. Progress goes to the website every 15 s instead of 45 s. When a round runs out of time with photos left, the next round starts at once instead of waiting up to 5 minutes. Deployed on the NAS 2026-12-03 (backup app/sync.py.bak-20261203).
+
 ## 19.0.1.2.2 (2026-11-16)
 
 - The photo server's app matches the office: new optional receipts job (data/nas/app/receipts.py, run at the end of full sync rounds, off unless RECEIPTS_DIR is set): receipts and payment screenshots found with Immich's CLIP scores are copied to a folder and the photo goes to Immich's trash; borderline ones go to the album "Receipts – check"; anything put in the album "Receipts" is moved; only the account's own photos, never tour day albums; duplicates skipped by checksum. The image adds pg8000 (reads the CLIP scores from Immich's database). config.env.example documents the settings.

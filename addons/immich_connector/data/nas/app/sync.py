@@ -858,13 +858,15 @@ def stage_asset(im, r2, a, dep, n, day_cache, sig, wm_path):
 
 
 STAGE_FAILED = {}           # asset id -> last error (API section 16: reported as "failed", still in pending)
-PROGRESS_SECONDS = 45       # mid-round /staged report at most this often while a day is being processed
+PROGRESS_SECONDS = 15       # mid-round /staged report at most this often while a day is being processed (owner,
+                            # 2026-12-03: "shows the actual progress")
 
 
-def stage_day(im, r2, dep, day, aid, st, deadline=None, force_all=False, progress=None):
+def stage_day(im, r2, dep, day, aid, st, deadline=None, force_all=False, progress=None, thumbs_only=False):
     """Bring a day's staging in line with its album. Returns (assets, staged dict) for publishing.
     progress(info, assets, staged, day_cache) is called every PROGRESS_SECONDS while items are processed, so
-    the website's "Gallery ready: X / N" moves during a long round (API section 16)."""
+    the website's "Gallery ready: X / N" moves during a long round (API section 16). thumbs_only: the quick
+    thumbnails only (stage_round's first pass)."""
     n = day["day"]
     key = "%d:%d" % (dep["id"], n)
     staged = st.setdefault("staged", {}).setdefault(key, {})
@@ -907,6 +909,8 @@ def stage_day(im, r2, dep, day, aid, st, deadline=None, force_all=False, progres
                     progress(info, assets, staged, day_cache)
                 except Exception as e:
                     log.warning("progress report: %s", e)
+    if thumbs_only:
+        return info, assets, staged, day_cache
     wm_path = watermark_for(st)
     sig = process.settings_sig(wm_path)
     last = time.time()
@@ -1080,20 +1084,30 @@ def process_deletions(im, site, r2, deps, albums, st):
     save_state(st)
 
 
+def stage_order(deps, albums):
+    """The days to stage, newest first (owner, 2026-12-03: today's tour showed "0 / 137" for an hour while an older
+    tour's photos were processed first): (dep, day, album id), the latest date and day first."""
+    todo = [(dep, day, albums.get((dep["id"], day["day"]))) for dep in deps for day in dep["days"]]
+    todo = [t for t in todo if t[2] and t[1]["state"] not in ("synced", "uploading", "ready")]
+    return sorted(todo, key=lambda t: (t[1].get("date") or "", t[1]["day"], t[0]["id"]), reverse=True)
+
+
 def stage_round(im, site, r2, deps, albums, st):
-    """Background: stage what's new in albums of days not published yet (time-boxed per round)."""
+    """Background: stage what's new in albums of days not published yet (time-boxed per round). Ready/uploading days
+    are handled by publish_day. Two passes, newest day first: (1) every day's quick thumbnails, so each preview shows
+    its photos within a minute of the upload; (2) the full processing, its progress reported as it goes."""
     deadline = time.time() + STAGE_BUDGET
-    for dep in deps:
-        for day in dep["days"]:
+    todo = stage_order(deps, albums)
+    for thumbs_only in (True, False):
+        for dep, day, aid in todo:
             if time.time() > deadline:
+                st["stage_more"] = True        # work left: the next full round starts at once (main)
                 return
-            aid = albums.get((dep["id"], day["day"]))
-            if not aid or day["state"] in ("synced", "uploading", "ready"):
-                continue                       # ready/uploading days are handled by publish_day
             try:
                 prog = lambda *a, _d=dep, _y=day: report_staged(site, r2, _d, _y, *a, st)  # noqa: E731
-                info, assets, staged, day_cache = stage_day(im, r2, dep, day, aid, st, deadline, progress=prog)
-                if assets or staged:
+                info, assets, staged, day_cache = stage_day(im, r2, dep, day, aid, st, deadline, progress=prog,
+                                                            thumbs_only=thumbs_only)
+                if not thumbs_only and (assets or staged):
                     report_staged(site, r2, dep, day, info, assets, staged, day_cache, st)
             except Exception as e:
                 log.warning("staging departure %s day %s: %s", dep["id"], day["day"], e)
@@ -1375,7 +1389,9 @@ def main():
         except Exception:
             log.error("sync round failed:\n%s", traceback.format_exc())
         if full:
-            last_full = time.time()
+            # staging ran out of its round's time with photos left (owner, 2026-12-03): no 5-minute wait, the next
+            # full round goes now
+            last_full = 0.0 if st.pop("stage_more", False) else time.time()
         if E("ONCE") == "1":
             break
         tight = bool(st.get("tight")) or bool(st.get("zip_pending"))
