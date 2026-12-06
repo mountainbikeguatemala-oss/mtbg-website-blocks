@@ -84,12 +84,16 @@
     <template id="newsletter_popup" inherit_id="website.layout" name="Popup forms">
         <xpath expr="//div[@id='wrapwrap']" position="inside">
             <t t-set="pf" t-value="request.env['mtbg.form'].sudo().mtbg_popup_for_request(main_object)"/>
+            <!-- a page the rules leave out: the newsletter popup all the same, for "Subscribe to our Newsletter"
+                 only, never by itself (owner, 2026-12-06) -->
+            <t t-set="pauto" t-value="bool(pf)"/>
+            <t t-if="not pf"><t t-set="pf" t-value="request.env['mtbg.form'].sudo().mtbg_newsletter_popup()"/></t>
             <t t-if="pf">
                 <t t-set="ps" t-value="pf.mtbg_popup()"/>
                 <t t-set="pimages" t-value="pf.mtbg_popup_images()"/>
                 <t t-set="poverlay" t-value="'--mtbg-popup-overlay: %s' % (ps['overlay'] / 100.0)"/>
                 <div t-attf-class="modal fade mtbg-form-popup #{'mtbg-nl' if ps['look'] == 'full' else 'mtbg-contact-popup'}"
-                     id="mtbg_form_popup" tabindex="-1" role="dialog" t-att-aria-label="pf.name" aria-hidden="true" data-auto="1"
+                     id="mtbg_form_popup" tabindex="-1" role="dialog" t-att-aria-label="pf.name" aria-hidden="true" t-att-data-auto="'1' if pauto else None"
                      t-att-data-form="pf.key" t-att-data-newsletter="'1' if pf.newsletter else None"
                      t-att-data-backgrounds="','.join(pimages)" t-att-data-rotate="'1' if ps['rotate'] else None"
                      t-att-data-animation="ps['animation']" t-att-data-backdrop="ps['backdrop'] / 100.0"

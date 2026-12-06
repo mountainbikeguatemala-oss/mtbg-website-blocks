@@ -230,6 +230,10 @@ export class ContactPopup extends Interaction {
         if (!(this.isNewsletter || this.el.dataset.auto) || (this.isNewsletter && this.known?.newsletter)) {
             return false;
         }
+        // a popup form on a page its rule leaves out (no data-auto): only from its links (owner, 2026-12-06)
+        if (this.isFormPopup && !this.el.dataset.auto) {
+            return false;
+        }
         try {
             return sessionStorage.getItem(AUTO_KEY) !== "1";
         } catch {

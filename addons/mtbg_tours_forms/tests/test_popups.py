@@ -94,8 +94,15 @@ class TestPopupOnThePage(HttpCase):
         self.assertIn('id="mtbg_form_popup"', html)
         self.assertIn('data-newsletter="1"', html)
         self.assertIn('mtbg-nl__offer', html)
+        self.assertIn('data-auto="1"', html, "a page its rule takes: it opens by itself")
         form.popup_settings = dict(form.mtbg_popup(), pages='only', include={'kinds': ['blog'], 'words': []})
-        self.assertNotIn('id="mtbg_form_popup"', self.url_open('/contact-us').text)
+        # owner, 2026-12-06: a page it leaves out still has it for "Subscribe to our Newsletter", never by itself
+        html = self.url_open('/contact-us').text
+        self.assertIn('id="mtbg_form_popup"', html)
+        self.assertIn('data-newsletter="1"', html)
+        self.assertNotIn('data-auto="1"', html)
+        form.newsletter = False
+        self.assertNotIn('id="mtbg_form_popup"', self.url_open('/contact-us').text, "not a newsletter one: nothing")
 
     def test_newsletter_submit_is_tracked(self):
         """Communication Flows' visit tracking (Website Visitors 1.4.0, 2026-11-10): the newsletter form's send is

@@ -429,6 +429,14 @@ class MtbgForm(models.Model):
             path = '/' + (parts[2] if len(parts) > 2 else '')
         return self.mtbg_popup_for(path, main_object)
 
+    @api.model
+    def mtbg_newsletter_popup(self):
+        """The newsletter popup form (the first popup that signs up for the newsletter): on pages its rule leaves
+        out (tour and rental pages by default) "Subscribe to our Newsletter" still opens it, without opening by
+        itself (owner, 2026-12-06)."""
+        return self.sudo().search([('popup', '=', True), ('newsletter', '=', True)],
+                                  order='popup_sequence, id', limit=1)
+
     def mtbg_popup_images(self):
         """The popup's pictures (its own, else the contact popup's: the mtbg_tours.contact_popup_images setting)."""
         self.ensure_one()

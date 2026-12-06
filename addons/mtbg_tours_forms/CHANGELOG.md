@@ -2,6 +2,11 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'mtbg_tours_forms-*'`.
 
+## 19.0.0.8.2 · 2026-12-06
+
+- **"Subscribe to our Newsletter" opens the newsletter popup on every page** (owner, 2026-12-06: "Subscribe to newsletter doesn't popup newsletter form"): on pages its rule leaves out (tour and rental pages by default) the popup was not on the page at all, so the button did nothing. Now those pages carry the newsletter popup for its links only: it never opens by itself there (no 3 minutes, no leaving the page); the pages the rule takes are as before.
+- Tests: `TestPopupOnThePage.test_popup_on_the_page` (a page left out: the popup there, not by itself; a popup that is not a newsletter one: nothing).
+
 ## 19.0.0.8.1 · 2026-11-26
 
 - **The forms' checks and steps in Spanish** (2026-11-26, Spanish audit: "Please enter your name", "Please enter a valid email", "Back", "Next"… in English on /es): public pages load this module's JavaScript translations (`ir.http`), and Odoo's reCAPTCHA's when it is installed (Odoo registers them nowhere); es.po already had them.
