@@ -109,10 +109,12 @@ class GoogleClient:
                 refreshed = True
                 self.account._google_forget_access_token()  # expired early: refresh once and try again
                 continue
-            if response.status_code in (429, 500, 502, 503, 504):
+            # (owner, 2026-12-10: the Gmail import hit the per-user quota: Google answers 403 "quota exceeded" /
+            # "rateLimitExceeded" for it: wait and try again like a 429, never fail the whole import)
+            if response.status_code in (429, 500, 502, 503, 504) or self._is_rate_limit(response):
                 last = self._error(response)
                 retry_after = response.headers.get("Retry-After", "")
-                self.sleep(float(retry_after) if retry_after.isdigit() else 2 ** attempt)
+                self.sleep(float(retry_after) if retry_after.isdigit() else min(2 ** attempt * 5, 120))
                 continue
             if response.status_code >= 400:
                 error = self._error(response)
@@ -148,6 +150,19 @@ class GoogleClient:
         return self.request("DELETE", url, **kwargs)
 
     @staticmethod
+    def _is_rate_limit(response):
+        """A 403 that is Google's quota or rate limit (not a permission problem): try again later."""
+        if response.status_code != 403:
+            return False
+        try:
+            body = response.json()
+        except ValueError:
+            return False
+        errors = (body.get("error") or {}).get("errors") or []
+        reasons = {e.get("reason") for e in errors if isinstance(e, dict)}
+        return bool(reasons & {"rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"})
+
+    @staticmethod
     def _error(response):
         try:
             body = response.json()
@@ -157,4 +172,4 @@ class GoogleClient:
             message = response.text[:300]
         status = response.status_code
         return GoogleError("Google error %s: %s" % (status, message), status=status, auth=status == 401,
-                           retryable=status in (429, 500, 502, 503, 504))
+                           retryable=status in (429, 500, 502, 503, 504) or GoogleClient._is_rate_limit(response))
