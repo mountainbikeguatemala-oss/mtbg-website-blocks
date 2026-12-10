@@ -1,5 +1,18 @@
 # Changelog
 
+## 19.0.0.6.4 (2026-12-10)
+- **Vendors, vendor employees and company people are universal** (owner, 2026-12-10: they belong to the universal
+  design, not to Tours): moved here from Tours Communications 0.9.57 and Tours Core 0.9.24, same names. A company's
+  people take its contact type; the contact type **Vendor employee** (always a person) with **Works for**
+  (`mtbg_works_for_id`, the vendor company, required, made the person's parent); the company page's **Vendor
+  contacts** (record cards from the admin look; a card opens the person, `action_mtbg_open_person`) and Odoo's
+  Contacts tab hidden on companies. Without Tours, Works for sits under the contact type on Odoo's contact form (the pipeline group).
+- No data moves: the 0.6.4 pre-migration (and the install hook) hands the xml ids over from the Tours modules
+  (the field, the Vendor employee choice, the People view; the field's foreign key) before anything loads, so the
+  column, every Works for and every vendor employee stay as they are. Update this together with, or before, Tours
+  Core 0.9.25 and Tours Communications 0.9.58.
+- Tests: `TestCompanyPeople`, `TestEmployeeType`, `TestVendorEmployee` (from Tours).
+
 ## 19.0.0.6.0 (2026-11-21)
 - **Reply status** (owner, 2026-11-21: "our leads are getting lost we need some way to distinguish if we have gotten
   back to them, if they are waiting a response from us, or a week has passed since they got back to us"): who writes

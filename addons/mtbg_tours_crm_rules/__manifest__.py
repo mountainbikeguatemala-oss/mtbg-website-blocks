@@ -1,6 +1,6 @@
 {
     'name': 'MTBG — Contact Rules',
-    'version': '19.0.0.6.3',
+    'version': '19.0.0.6.4',
     # where the updater gets it (the universal repo; owner, 2026-11-18: contact rules go global, from the Tours repo)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -38,6 +38,11 @@ The contact pipeline (0.4.0, owner 2026-11-18: the same pipeline on every site; 
   by the Communication Flow Designer from every channel's messages; declared here too, empty without it): a badge on
   the contact's page, the lists' and board's Reply, filters, waiting-on-us leads first, and the Alert Feed's "Leads
   waiting on us" and "Follow-ups due".
+* Company people and vendor employees (0.6.4, owner 2026-12-10: universal, moved here from Tours, same names): a
+  company's people take its contact type; the type Vendor employee, always a person, with 'Works for'
+  (``mtbg_works_for_id``, its vendor company, required; its parent); a company's page shows its people as Vendor
+  contacts (the admin look's record cards: name, title, phone, email; a card opens the person), Odoo's Contacts tab
+  hidden on companies.
 * Without Tours: the stage and type on the contact's page, the Contacts board (leads and clients by stage) and the
   Source Channels in this extension's menu. With Tours, its Contacts page and contact page show them.
 
@@ -62,6 +67,7 @@ access, and the rules' alerts in the feed; this extension's own menu is then not
         'views/pipeline_views.xml',
         'views/menus.xml',
         'views/contact_dedupe_views.xml',
+        'views/company_people_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

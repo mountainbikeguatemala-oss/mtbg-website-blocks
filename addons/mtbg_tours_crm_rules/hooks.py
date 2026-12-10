@@ -8,17 +8,22 @@ without Tours: nothing to move, the columns are made."""
 TO = 'mtbg_tours_crm_rules'
 FIELDS = {
     'mtbg_tours_communications': ('mtbg_contact_type', 'mtbg_contact_type_manual', 'mtbg_is_lead', 'mtbg_stage',
-                                  'mtbg_lost'),
+                                  'mtbg_lost',
+                                  # 0.6.4: a vendor employee's 'Works for' (Communications 0.9.57)
+                                  'mtbg_works_for_id'),
     'mtbg_tours_core': ('mtbg_lead_source_id', 'mtbg_is_lead'),
 }
 SELECTIONS = {
-    'mtbg_tours_communications': {'mtbg_contact_type': ('lead', 'client', 'staff', 'vendor', 'internal'),
+    # 0.6.4: + Vendor employee (Communications 0.9.57)
+    'mtbg_tours_communications': {'mtbg_contact_type': ('lead', 'client', 'staff', 'vendor', 'internal',
+                                                        'vendor_employee'),
                                   'mtbg_stage': ('new', 'lead', 'customer', 'lost')},
 }
 RECORDS = {
     'mtbg_tours_communications': ('view_partner_tree_stage', 'view_partner_search_stage',
                                   'ir_cron_mtbg_classify_suppliers', 'ir_cron_mtbg_classify_suppliers_ir_actions_server'),
-    'mtbg_tours_core': ('field_utm_source__mtbg_contact_count',) + tuple(
+    # 0.6.4: the company's People section (Core 0.9.24)
+    'mtbg_tours_core': ('field_utm_source__mtbg_contact_count', 'view_partner_form_company_people_mtbg') + tuple(
         f'lead_source_{key}' for key in ('whatsapp', 'facebook', 'instagram', 'webchat', 'phone', 'email', 'referral',
                                          'newsletter', 'other')),
 }
@@ -44,6 +49,17 @@ def take_over(cr):
                AND NOT EXISTS (SELECT 1 FROM ir_model_data t WHERE t.module = %(target)s AND t.name = d.name)
         """, {'source': source, 'target': TO, 'names': moved_names(source)})
         moved += cr.rowcount
+        # 0.6.4: the foreign keys of the fields taken over (ir_model_constraint, no xml id): kept with their field, so
+        # uninstalling the Tours module never drops them
+        fkeys = [f'res_partner_{name}_fkey' for name in FIELDS.get(source, ())]
+        cr.execute("""
+            UPDATE ir_model_constraint c SET module = (SELECT id FROM ir_module_module WHERE name = %(target)s)
+             WHERE c.type = 'f' AND c.name = ANY(%(names)s)
+               AND c.module = (SELECT id FROM ir_module_module WHERE name = %(source)s)
+               AND NOT EXISTS (SELECT 1 FROM ir_model_constraint t
+                                WHERE t.name = c.name AND t.module = (SELECT id FROM ir_module_module
+                                                                       WHERE name = %(target)s))
+        """, {'source': source, 'target': TO, 'names': fkeys})
     return moved
 
 

@@ -35,6 +35,10 @@
                 <group name="mtbg_pipeline_fields" invisible="mtbg_pipeline_elsewhere">
                     <group>
                         <field name="mtbg_contact_type"/>
+                        <!-- 0.6.4: a vendor employee's vendor company (with Tours: under the name on its contact page) -->
+                        <field name="mtbg_works_for_id" string="Works for" placeholder="Vendor company"
+                               invisible="mtbg_contact_type != 'vendor_employee'"
+                               required="mtbg_contact_type == 'vendor_employee'"/>
                         <field name="mtbg_lead_source_id" invisible="mtbg_contact_type == 'vendor'"
                                options="{'no_create': True}" placeholder="How they first came"/>
                     </group>
