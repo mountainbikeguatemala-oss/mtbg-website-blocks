@@ -40,4 +40,15 @@
         <field name="interval_type">hours</field>
         <field name="active" eval="True"/>
     </record>
+
+    <!-- the vendors' bills from Zoho Books, kept here (hourly; a company's feed reads the copies) -->
+    <record id="cron_zoho_bills_sync" model="ir.cron">
+        <field name="name">Zoho Books: vendor bills (copies)</field>
+        <field name="model_id" ref="model_mtbg_zoho_bill"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_bills()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

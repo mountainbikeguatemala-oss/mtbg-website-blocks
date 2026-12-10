@@ -5,3 +5,4 @@ access_zoho_token_none,zoho token (code only),model_mtbg_zoho_token,base.group_s
 access_zoho_books_account_system,zoho books account system,model_mtbg_zoho_books_account,base.group_system,1,1,1,1
 access_zoho_books_import_system,zoho books import system,model_mtbg_zoho_books_import,base.group_system,1,1,1,1
 access_zoho_books_review_system,zoho books review system,model_mtbg_zoho_books_review,base.group_system,1,1,1,1
+access_zoho_bill_system,zoho bill system,model_mtbg_zoho_bill,base.group_system,1,1,1,1
