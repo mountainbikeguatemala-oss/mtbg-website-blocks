@@ -1,0 +1,35 @@
+// Odoo's Merge contacts dialog on a phone (under 576px): full screen, its buttons full width one above the other, and
+// the contacts list keeps the name and the email (the id, the company flag, the VAT and the country stay on a desktop)
+@media (max-width: 575.98px) {
+    .modal:has(.o_partner_merge_wizard) {
+        .modal-dialog {
+            margin: 0;
+            max-width: 100%;
+            min-height: 100%;
+        }
+        .modal-content {
+            border-radius: 0;
+            min-height: 100vh;
+        }
+        .modal-footer {
+            flex-direction: column;
+            align-items: stretch;
+            gap: .5rem;
+            .btn {
+                width: 100%;
+                margin: 0;
+            }
+        }
+    }
+    .o_partner_merge_wizard {
+        td[name="id"], th[name="id"],
+        td[name="is_company"], th[name="is_company"],
+        td[name="vat"], th[name="vat"],
+        td[name="country_id"], th[name="country_id"] {
+            display: none;
+        }
+        .o_list_table td, .o_list_table th {
+            white-space: normal;
+        }
+    }
+}

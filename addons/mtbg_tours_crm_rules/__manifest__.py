@@ -67,6 +67,7 @@ access, and the rules' alerts in the feed; this extension's own menu is then not
         'web.assets_backend': [
             'mtbg_tours_crm_rules/static/src/crm_tab/*',
             'mtbg_tours_crm_rules/static/src/crm_page/*',
+            'mtbg_tours_crm_rules/static/src/merge_wizard/*',
         ],
         'web.assets_tests': [
             'mtbg_tours_crm_rules/static/tests/tours/*',
