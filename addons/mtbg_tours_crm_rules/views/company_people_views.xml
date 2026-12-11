@@ -9,15 +9,19 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='child_ids'][not(ancestor::group[@name='mtbg_company_people'])]" position="attributes">
+            <xpath expr="//field[@name='child_ids'][not(ancestor::page[@name='mtbg_company_people'])]" position="attributes">
                 <attribute name="invisible">1</attribute>
             </xpath>
-            <!-- on a company the standard Contacts tab is empty (its list is Vendor contacts), so it hides -->
+            <!-- on a company the standard Contacts tab is empty (its list is Company contacts), so it hides -->
             <xpath expr="//page[@name='contact_addresses']" position="attributes">
                 <attribute name="invisible">is_company</attribute>
             </xpath>
-            <xpath expr="//sheet" position="inside">
-                <group name="mtbg_company_people" string="Vendor contacts" invisible="not is_company or not id">
+            <!-- 0.6.5 (owner, 2026-12-10: "on company page these should be listed as company contacts with cards with
+                 profile photos and positions and fill all horizontal space"): its own tab "Company contacts" (on the
+                 Tours contact page its own full-width section), the cards in a grid across the whole width, each
+                 with the person's photo (their initials when none) and position -->
+            <xpath expr="//notebook" position="inside">
+                <page name="mtbg_company_people" string="Company contacts" invisible="not is_company or not id">
                     <field name="child_ids" nolabel="1" context="{'default_parent_id': id, 'default_type': 'contact'}"
                            invisible="not is_company or not id">
                         <kanban class="o_mtbg_company_people" quick_create="false">
@@ -26,15 +30,15 @@
                             <field name="function"/>
                             <field name="phone"/>
                             <field name="email"/>
-                            <field name="image_128"/>
+                            <field name="avatar_128"/>
                             <templates>
                                 <t t-name="card">
                                     <button type="object" name="action_mtbg_open_person" class="mtbg_rc is-framed is-link text-start bg-transparent w-100">
                                         <div class="mtbg_rc_titlebar"><div class="mtbg_rc_body"><div class="mtbg_rc_title is-one-line"><field name="name"/></div></div></div>
                                         <div class="mtbg_rc_main">
-                                            <div class="mtbg_rc_img"><field name="image_128" widget="image" options="{'size': [64, 64]}"/></div>
+                                            <div class="mtbg_rc_img"><field name="avatar_128" widget="image" options="{'size': [64, 64]}"/></div>
                                             <div class="mtbg_rc_body mtbg_rc_fields"><div class="mtbg_rc_lines">
-                                                <div class="mtbg_rc_line" invisible="not function"><field name="function"/></div>
+                                                <div class="mtbg_rc_line is-position" invisible="not function"><field name="function"/></div>
                                                 <div class="mtbg_rc_line" invisible="not phone"><field name="phone"/></div>
                                                 <div class="mtbg_rc_line" invisible="not email"><field name="email"/></div>
                                             </div></div>
@@ -44,7 +48,7 @@
                             </templates>
                         </kanban>
                     </field>
-                </group>
+                </page>
             </xpath>
         </field>
     </record>

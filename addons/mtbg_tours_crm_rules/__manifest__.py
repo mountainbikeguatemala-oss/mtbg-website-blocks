@@ -1,6 +1,6 @@
 {
     'name': 'MTBG — Contact Rules',
-    'version': '19.0.0.6.4',
+    'version': '19.0.0.6.5',
     # where the updater gets it (the universal repo; owner, 2026-11-18: contact rules go global, from the Tours repo)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -74,6 +74,7 @@ access, and the rules' alerts in the feed; this extension's own menu is then not
             'mtbg_tours_crm_rules/static/src/crm_tab/*',
             'mtbg_tours_crm_rules/static/src/crm_page/*',
             'mtbg_tours_crm_rules/static/src/merge_wizard/*',
+            'mtbg_tours_crm_rules/static/src/company_people/*',
         ],
         'web.assets_tests': [
             'mtbg_tours_crm_rules/static/tests/tours/*',

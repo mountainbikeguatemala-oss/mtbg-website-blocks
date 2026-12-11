@@ -20,9 +20,9 @@ class TestCompanyPeople(TransactionCase):
 
     def test_company_form_shows_people_cards_once(self):
         arch, _view = self.env['res.partner']._get_view(view_type='form')
-        self.assertEqual(len(arch.xpath("//group[@name='mtbg_company_people']")), 1)
+        self.assertEqual(len(arch.xpath("//*[@name='mtbg_company_people' or @name='csec_mtbg_company_people']")), 1)
         self.assertEqual(len(arch.xpath("//kanban[hasclass('o_mtbg_company_people')]")), 1)
-        self.assertTrue(arch.xpath("//group[@name='mtbg_company_people']//button[@name='action_mtbg_open_person']"))
+        self.assertTrue(arch.xpath("//*[@name='mtbg_company_people' or @name='csec_mtbg_company_people']//button[@name='action_mtbg_open_person']"))
 
     def test_company_hides_empty_contacts_tab(self):
         arch = self.env['res.partner'].get_view(self.env.ref('base.view_partner_form').id, 'form')['arch']
