@@ -45,3 +45,16 @@
 .o_mtbg_company_people .mtbg_rc_line.is-position {
     font-weight: 600;
 }
+
+// 0.6.6: no photo: the person's initial on a colour of their own, the size of a photo
+.o_mtbg_company_people .o_mtbg_initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: .375rem;
+    color: #fff;
+    font-size: 1.75rem;
+    font-weight: 600;
+}
