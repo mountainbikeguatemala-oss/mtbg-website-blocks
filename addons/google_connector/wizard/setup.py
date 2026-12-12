@@ -71,7 +71,7 @@ class GoogleConnectorSetup(models.TransientModel):
     redirect_uris = fields.Text(compute="_compute_saved", string="Authorized Redirect URIs")
     app_ids = fields.Many2many("google.connector.app", string="Apps")
     scopes_text = fields.Text(compute="_compute_scopes", string="Access Google will ask for")
-    scope_strings = fields.Text(compute="_compute_scopes", string="Scopes to add")
+    scope_strings = fields.Char(compute="_compute_scopes", string="Scopes to add")
     account_ids = fields.Many2many("google.connector.account", string="Google Accounts",
                                    compute="_compute_accounts")
     maps_key = fields.Char(string="Maps API Key", help="Left empty: the one saved stays.")

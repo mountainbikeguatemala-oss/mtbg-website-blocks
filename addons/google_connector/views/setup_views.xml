@@ -55,7 +55,7 @@
                         <h2>4. The consent screen</h2>
                         <field name="consent_html" readonly="1"/>
                         <label for="scope_strings"/>
-                        <field name="scope_strings" widget="CopyClipboardText" readonly="1"/>
+                        <field name="scope_strings" widget="CopyClipboardChar" readonly="1"/>
                     </div>
                     <!-- 5. the OAuth client -->
                     <div invisible="step != 'client'">
