@@ -161,7 +161,7 @@
                             <!-- done: what each app may do now -->
                             <t t-elif="card.key === 'done' and state.result">
                                 <h4>Check access</h4>
-                                <div t-attf-class="alert py-2 mb-1 {{state.result.books.ok ? 'alert-success' : 'alert-danger'}}" t-esc="state.result.books.message"/>
+                                <div t-if="state.result.books" t-attf-class="alert py-2 mb-1 {{state.result.books.ok ? 'alert-success' : 'alert-danger'}}" t-esc="state.result.books.message"/>
                                 <div t-foreach="state.result.access" t-as="a" t-key="a.app" class="d-flex gap-2 small">
                                     <i t-attf-class="fa {{a.ok ? 'fa-check text-success' : 'fa-times text-muted'}} mt-1"/>
                                     <strong t-esc="a.app"/><span class="text-muted" t-esc="a.message"/>
