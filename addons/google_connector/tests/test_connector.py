@@ -168,6 +168,18 @@ class TestGoogleConnector(TransactionCase):
         self.assertFalse(self.cal.on)
         self.assertFalse(self.env["ir.config_parameter"].sudo().get_param("google_connector.client_secret"))
 
+    def test_api_keys_step_opens_the_project(self):
+        """1.7.3: step 6's button and the server key's link open the project's Credentials."""
+        wizard = self.env["google.connector.setup"].create({"project_id": "elite-wonder-512610-m8"})
+        url = "https://console.cloud.google.com/apis/credentials?project=elite-wonder-512610-m8"
+        self.assertIn(url, wizard.keys_button_html)
+        self.assertIn("btn btn-primary", wizard.keys_button_html)
+        self.assertIn(url, wizard.server_key_html)
+        self.assertNotIn("No project ID yet", wizard.keys_button_html)
+        blank = self.env["google.connector.setup"].create({"project_id": False})
+        self.assertIn('href="https://console.cloud.google.com/apis/credentials"', blank.keys_button_html)
+        self.assertIn("No project ID yet", blank.keys_button_html)
+
     def test_setup_wizard_steps(self):
         """Google Cloud's order, every link in the project; the client checked with Google; Maps' step only when on."""
         wizard = self.env["google.connector.setup"].create({"project_id": "elite-wonder-512610-m8"})

@@ -85,6 +85,7 @@
                     <!-- 6. API keys: Maps (billing and key), the server key (PageSpeed) -->
                     <div invisible="step != 'maps'">
                         <h2>6. API keys</h2>
+                        <field name="keys_button_html" readonly="1" nolabel="1"/>
                         <div invisible="not maps_on">
                             <h3>Google Maps: billing and key</h3>
                             <field name="maps_html" readonly="1"/>
@@ -95,11 +96,7 @@
                         </div>
                         <div invisible="not server_key_on">
                             <h3>Server key (PageSpeed Insights)</h3>
-                            <ol>
-                                <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> in the same project and press <b>Create credentials › API key</b>.</li>
-                                <li>Open the new key: <b>Application restrictions</b> None (this site calls Google from its server), <b>API restrictions</b> Restrict key to <b>PageSpeed Insights API</b>, Save.</li>
-                                <li>Copy the key here. It is a different key from the Maps one: the Maps key is limited to your website's pages.</li>
-                            </ol>
+                            <field name="server_key_html" readonly="1" nolabel="1"/>
                             <group>
                                 <field name="server_key" password="True"/>
                                 <div colspan="2" class="text-muted small" invisible="not has_server_key">A key is saved: leave it empty to keep it.</div>

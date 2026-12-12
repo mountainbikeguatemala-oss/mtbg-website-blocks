@@ -85,6 +85,9 @@ class GoogleConnectorSetup(models.TransientModel):
     consent_html = fields.Html(compute="_compute_links", sanitize=False)
     client_html = fields.Html(compute="_compute_links", sanitize=False)
     maps_html = fields.Html(compute="_compute_links", sanitize=False)
+    # 1.7.3 (owner, 2026-12-12: "this step in google config should have button to open the project in google")
+    keys_button_html = fields.Html(compute="_compute_links", sanitize=False)
+    server_key_html = fields.Html(compute="_compute_links", sanitize=False)
     check_html = fields.Html(compute="_compute_check", sanitize=False)
     first_app_ids = fields.Many2many("google.connector.app", compute="_compute_first_apps",
                                      string="Apps to read once")
@@ -210,6 +213,20 @@ class GoogleConnectorSetup(models.TransientModel):
                          "see the key (address search): the restriction is what protects it.")) % {
                     "credentials": link(console("apis/credentials", project), _("Credentials"))},
                 _("Paste the key below."))
+            credentials = console("apis/credentials", project)
+            wizard.keys_button_html = Markup(
+                '<p><a class="btn btn-primary" href="%s" target="_blank" rel="noopener">'
+                '<i class="fa fa-external-link me-1"/>%s</a>%s</p>') % (
+                credentials, _("Open the project's Credentials in Google Cloud"),
+                Markup(' <span class="small text-muted ms-2">%s</span>') % _(
+                    "No project ID yet (step 1): Google opens your last project.") if not project else "")
+            wizard.server_key_html = steps(
+                Markup(_("Open %(credentials)s in the same project and press <b>Create credentials › API key</b>.")) % {
+                    "credentials": link(credentials, _("Credentials"))},
+                Markup(_("Open the new key: <b>Application restrictions</b> None (this site calls Google from its "
+                         "server), <b>API restrictions</b> Restrict key to <b>PageSpeed Insights API</b>, Save.")),
+                _("Copy the key here. It is a different key from the Maps one: the Maps key is limited to your "
+                  "website's pages."))
 
     def _compute_first_apps(self):
         for wizard in self:

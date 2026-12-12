@@ -2,6 +2,10 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'google_connector-*'`.
 
+## 19.0.1.7.3 · 2026-12-12
+
+- **Step 6 (API keys) opens the project in Google** (owner, 2026-12-12: "this step in google config should have button to open the project in google"): an "Open the project's Credentials in Google Cloud" button at the top of the step, opening the Credentials page of the project typed in step 1 (without one, Google's last project, and the step says so). The server key's Credentials link opens that project too (it opened Google's last project).
+
 ## 19.0.1.7.0 · 2026-11-16
 
 - **Google Search Console app** (owner, 2026-11-16: "Search Console access so we can see real rankings, clicks and positions"). A "Google Search Console" card in Settings › Google, brought by the connector itself (nothing to install), read only (`webmasters.readonly`, on the connector's Google account). Set up Google › APIs lists the Google Search Console API; the consent step explains the access in plain words.
