@@ -1,6 +1,6 @@
 {
-    'name': 'MTBG Tours — Visits by Script',
-    'version': '19.0.0.1.6',
+    'name': 'Website Visits',
+    'version': '19.0.0.1.7',
     'category': 'Website/Website',
     'summary': "The website's visits recorded by a light script after the page loads, so pages can be cached",
     'description': """
