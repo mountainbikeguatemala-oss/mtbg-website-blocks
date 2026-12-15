@@ -1,12 +1,12 @@
 """A company's people and vendor employees (0.6.4, owner 2026-12-10: vendors, vendor employees, company people and
 their cards are universal, not Tours'; moved here from Tours Communications 0.9.57 and Tours Core 0.9.24, same names).
 
-* 0.7.1 (owner, 2026-12-15): a person created from a company's page (any company) is a Vendor employee who works
-  for that company. 0.7.2: one company field: a vendor employee's Company is who they work for ('Works for' is
+* 0.7.1 (owner, 2026-12-15): a person created from a company's page (any company) was a Vendor employee (0.7.2:
+  vendor companies only). 0.7.2: one company field: a vendor employee's Company is who they work for ('Works for' is
   the same value, kept for code; never a second field on the form); Company is required for a vendor employee.
-* 0.7.2: a person with a company (made under it, moved under it, or already there) is that company's Vendor
-  employee, whatever type was set; the type is chosen by hand only for people without a company.
-* Before 0.7.1: a company's people took the company's contact type ("when creating an employee of the company, it should
+* 0.7.2 (owner, 2026-12-15): a person created under (or moved under) a VENDOR company is its Vendor employee;
+  choosing Vendor employee on a person with a Company makes that Company who they work for (one company field).
+  Under other companies, people take the company's contact type (as before 0.7.1). ("when creating an employee of the company, it should
   automatically set their contact type to vendor, supplier, or whatever their overarching company contact type is"):
   set when a person is made under a company and when they are moved under one; changeable by hand after that.
 * A vendor employee ("vendor employees should have their own record type ... a dropdown picklist to select which
@@ -64,10 +64,12 @@ class ResPartnerCompanyPeople(models.Model):
                 continue  # keeps its own type: never the company's
             if vals.get('parent_id') and not vals.get('is_company'):
                 company = self.env['res.partner'].browse(vals['parent_id'])
-                if company.is_company:
-                    # 0.7.2 (owner, 2026-12-15: "if the record has a company they are vendor employees for that same
-                    # company")
+                if company.is_company and company.mtbg_contact_type == 'vendor':
+                    # 0.7.2 (owner, 2026-12-15: "absolutely every contact created from the vendor page should be
+                    # linked to vendor and updated to vendor contact")
                     vals['mtbg_contact_type'] = VENDOR_EMPLOYEE
+                elif company.is_company and company.mtbg_contact_type and not vals.get('mtbg_contact_type'):
+                    vals['mtbg_contact_type'] = company.mtbg_contact_type  # other companies: their type, as before
         return super().create(vals_list)
 
     def write(self, vals):
@@ -76,12 +78,15 @@ class ResPartnerCompanyPeople(models.Model):
             if vals.get('mtbg_works_for_id') and 'parent_id' not in vals:
                 vals['parent_id'] = vals['mtbg_works_for_id']
         result = super().write(vals)
-        if vals.get('parent_id') or 'mtbg_contact_type' in vals or 'is_company' in vals:
-            # 0.7.2: a person with a company is that company's vendor employee (owner, 2026-12-15)
-            people = self.filtered(lambda p: not p.is_company and p.parent_id.is_company
-                                   and p.mtbg_contact_type != VENDOR_EMPLOYEE)
-            if people:
-                super(ResPartnerCompanyPeople, people).write({'mtbg_contact_type': VENDOR_EMPLOYEE})
+        if vals.get('parent_id'):
+            for person in self.filtered(lambda p: not p.is_company and p.parent_id.is_company
+                                        and p.mtbg_contact_type != VENDOR_EMPLOYEE):
+                company = person.parent_id
+                if company.mtbg_contact_type == 'vendor':
+                    # 0.7.2: moved under a vendor: its vendor employee
+                    super(ResPartnerCompanyPeople, person).write({'mtbg_contact_type': VENDOR_EMPLOYEE})
+                elif company.mtbg_contact_type and person.mtbg_contact_type != company.mtbg_contact_type:
+                    super(ResPartnerCompanyPeople, person).write({'mtbg_contact_type': company.mtbg_contact_type})
         return result
 
     def action_mtbg_open_person(self):

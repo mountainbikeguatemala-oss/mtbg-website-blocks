@@ -5,9 +5,13 @@
   to the company it is ridiculous that the record has two fields for company"): a vendor employee's **Company** is
   who they work for. 'Works for' is no longer on Odoo's contact form; it stays as the same value (set from the
   Company; writing it sets the Company) for code and searches. Company is required for a vendor employee.
-- **A person with a company is that company's vendor employee** (owner, 2026-12-15: "if the record has a company
-  they are vendor employees for that same company"): made under a company, moved under one, or already under one
-  (the update changes every existing one). This replaces "a person moved under a company takes its contact type".
+- **Vendor companies' people are their vendor employees** (owner, 2026-12-15: "absolutely every contact created from
+  the vendor page should be linked to vendor and updated to vendor contact. If we select vendor contact as a type
+  for a contact that has a company it should assign them to that company automatically"): a person created under (or
+  moved under) a Vendor company is its Vendor employee; choosing Vendor employee on a person with a Company makes
+  that Company who they work for. Under other companies, people take the company's contact type again (0.7.1's "any
+  company" is narrowed back). The update: people created on or after 2026-12-10 (the day vendor employees came)
+  under a Vendor company become its Vendor employees; everyone older stays exactly as is.
 - The update moves a vendor employee whose Works for differed from their Company to the Works for company, then
   sets Works for from the Company for everyone.
 - Tests and texts use made-up names.
