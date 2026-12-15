@@ -1,8 +1,9 @@
-"""The connector's Google Calendar card, with a fake Calendar API (Google is never called): off by default; Odoo's
-changes sent within the minute (create, change, archive, delete); Google's changes read by syncToken (created,
-updated, cancelled = archived; a 410 reads everything again); the latest change wins; recurring occurrences not
-duplicated; writes not allowed = reading only; the registry of sources; a module replacing the card's spec (the
-way an extension declares its own calendar card) keeps the connector's settings and scopes."""
+"""The connector's Google Calendar card, a copy to Google only (Odoo is the master), with a fake Calendar API
+(Google is never called): nothing until a calendar is chosen; Odoo's changes sent within the minute (create,
+change, archive, delete); nothing is ever read from Google (an edit made there is overwritten, an event deleted
+there made again, never archived in Odoo); recurring occurrences sent once each; writes not allowed = nothing
+sent; the registry of sources; a module replacing the card's spec (the way an extension declares its own calendar
+card) keeps the connector's settings and scopes; the 19.0.1.8.1 migration removes the two-way sync's leftovers."""
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -45,23 +46,9 @@ class FakeCalendar:
     def get(self, url, params=None):
         params = params or {}
         self.calls.append(("GET", url, dict(params)))
-        if "/events/" in url:
-            return self.events[url.rsplit("/", 1)[1]]
         if url.endswith("/users/me/calendarList"):
             return {"items": [{"id": CAL, "summary": "Team"}, {"id": "me@example.com", "summary": "Me"}]}
-        assert "/events" in url
-        if params.get("syncToken"):
-            if self.expired:
-                self.expired = False
-                raise GoogleError("Google error 410: Sync token is no longer valid", status=410)
-            ids = list(dict.fromkeys(self.changed))
-        else:
-            assert params.get("timeMin") and params.get("timeMax"), "a full read is bounded"
-            ids = list(self.events)
-        assert params.get("singleEvents") == "true", "a series is read as its occurrences"
-        self.changed = []
-        self.token += 1
-        return {"items": [self.events[gid] for gid in ids if gid in self.events], "nextSyncToken": "t%s" % self.token}
+        raise AssertionError("Odoo is the master: nothing is read from Google (%s)" % url)
 
     def post(self, url, json=None, params=None):  # noqa: A002
         self.calls.append(("POST", url, params))
@@ -76,11 +63,10 @@ class FakeCalendar:
     def patch(self, url, json=None, params=None, headers=None):  # noqa: A002
         self.calls.append(("PATCH", url, params))
         assert (params or {}).get("sendUpdates") == "none"
+        assert not (headers or {}).get("If-Match"), "Odoo is the master: Google's copy is overwritten"
         gid = url.rsplit("/", 1)[1]
         if gid not in self.events:
             raise GoogleError("Google error 404: Not Found", status=404)
-        if headers and headers.get("If-Match") and headers["If-Match"] != self.events[gid]["etag"]:
-            raise GoogleError("Google error 412: Precondition Failed", status=412)
         return self.touch(gid, **json)
 
     def put(self, url, json=None, params=None):  # noqa: A002
@@ -116,14 +102,14 @@ class TestGoogleCalendarSync(TransactionCase):
         patcher = patch.object(GoogleConnector, "client", lambda _self, code, write=False, account=None: self.google)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.cron = self.env.ref("google_connector.ir_cron_google_calendar_sync")
+        self.cron = self.env.ref("google_connector.ir_cron_google_calendar_push")
         self.Event = self.env["calendar.event"].with_context(active_test=False)
 
     def switch_on(self, writes=True):
         self.app.write({"on": True, "writes_allowed": writes})
         wizard = self.env["google.calendar.settings"].create({})
         wizard.action_load_calendars()
-        wizard.write({"calendar_id": CAL, "sync_on": True})
+        wizard.write({"calendar_id": CAL})
         wizard.action_save()
         return wizard
 
@@ -146,7 +132,7 @@ class TestGoogleCalendarSync(TransactionCase):
         if not self.replaced():
             self.assertEqual(self.app.module, "google_connector")
             self.assertEqual(self.app.settings_action, "google_connector.action_google_calendar_settings")
-        else:  # an extension's calendar card installed: the two-way sync is its extra link
+        else:  # an extension's calendar card installed: the copy's settings are its extra link
             self.assertIn("google_connector.action_google_calendar_settings", self.app.more_settings)
         self.assertEqual(self.app.optional_scopes, " ".join(OPTIONAL_SCOPES))
         self.assertTrue(self.app.installed)
@@ -156,19 +142,20 @@ class TestGoogleCalendarSync(TransactionCase):
         self.Sync._cron_sync()
         self.app.write({"on": True, "writes_allowed": True})
         self.Sync._cron_sync()
-        self.assertEqual(self.google.calls, [], "the two-way sync is off until switched on")
+        self.assertEqual(self.google.calls, [], "nothing until a calendar is chosen")
+        self.assertIn("Odoo is the master", self.app.description or "")
         self.assertIn(OPTIONAL_SCOPES[0], self.G._google_scopes_wanted(), "a sign-in asks for calendar creation")
         self.assertEqual(self.app.status, "ready", "the optional access is never required")
 
     def test_spec_replaced_by_a_module_keeps_the_native_parts(self):
         """An extension declaring its own calendar card (dict(super(), calendar={...})) wins on its keys; the
-        connector's two-way settings become an extra link and the scopes are merged."""
+        connector's copy settings become an extra link and the scopes are merged."""
         real = self.replaced()
         if real:  # an extension replacing the card is installed: checked as it is
             self.G._google_sync_apps()
             self.assertEqual(real["optional_scopes"], OPTIONAL_SCOPES)
             self.assertEqual(set(real["write_scopes"]) & set(WRITE_SCOPES), set(WRITE_SCOPES))
-            self.assertIn(("Calendar two-way sync", "google_connector.action_google_calendar_settings"),
+            self.assertIn(("Copy to Google", "google_connector.action_google_calendar_settings"),
                           real["more_settings"])
             self.assertNotEqual(real["settings_action"], "google_connector.action_google_calendar_settings")
             self.assertEqual(self.app.action_open_settings(0)["res_model"], "google.calendar.settings")
@@ -186,11 +173,11 @@ class TestGoogleCalendarSync(TransactionCase):
             self.assertEqual(merged["settings_action"], "google_connector.action_google_contacts_settings")
             self.assertEqual(merged["description"], "Departures in a company calendar.")
             self.assertEqual(merged["optional_scopes"], OPTIONAL_SCOPES)
-            self.assertEqual(merged["more_settings"], [("Calendar two-way sync",
+            self.assertEqual(merged["more_settings"], [("Copy to Google",
                                                         "google_connector.action_google_calendar_settings")])
             self.G._google_sync_apps()
             card = next(c for c in self.env["google.connector.app"].google_card_data() if c["code"] == "calendar")
-            self.assertEqual([m["label"] for m in card["more_settings"]], ["Calendar two-way sync"])
+            self.assertEqual([m["label"] for m in card["more_settings"]], ["Copy to Google"])
             action = self.app.action_open_settings(0)
             self.assertEqual(action["res_model"], "google.calendar.settings")
             self.assertEqual(self.app.action_open_settings()["res_model"], "google.contacts.settings")
@@ -218,11 +205,10 @@ class TestGoogleCalendarSync(TransactionCase):
         self.assertFalse(event.google_connector_pending)
         self.assertEqual(event.google_connector_etag, item["etag"])
         self.assertTrue(existing.google_connector_event_id, "an event from before: sent too")
-        # read back: nothing changes in Odoo (same etag)
+        # nothing changed: nothing sent
         self.google.calls.clear()
         self.Sync.gcal_sync()
-        self.assertEqual(self.google.ops("POST") + self.google.ops("PATCH"), [])
-        self.assertEqual(event.name, "Kickoff")
+        self.assertEqual(self.google.calls, [])
         # changed
         event.write({"name": "Kickoff (moved)", "start": datetime(2027, 3, 2, 15, 0),
                      "stop": datetime(2027, 3, 2, 16, 0)})
@@ -255,117 +241,49 @@ class TestGoogleCalendarSync(TransactionCase):
         self.assertEqual((item["start"], item["end"]), ({"date": "2027-04-01"}, {"date": "2027-04-03"}),
                          "Google's end day is the day after")
 
-    def test_writes_not_allowed_reads_only(self):
+    # ------------------------------------------------------------------ Google -> Odoo
+    def test_writes_not_allowed_sends_nothing(self):
         self.switch_on(writes=False)
-        self.google.item(summary="From Google", start={"dateTime": "2027-01-05T10:00:00-06:00"},
-                         end={"dateTime": "2027-01-05T11:00:00-06:00"})
         event = self.event(name="Odoo only")
         self.assertFalse(event.google_connector_pending)
         self.Sync.gcal_sync()
-        self.assertEqual(self.google.ops("POST"), [])
-        self.assertTrue(self.Event.search([("name", "=", "From Google")]))
+        self.assertEqual(self.google.calls[1:], [], "only the calendar list was read (Load calendars)")
 
-    # ------------------------------------------------------------------ Google -> Odoo
-    def test_google_changes_come_into_odoo(self):
+    def test_google_edit_overwritten_never_read_back(self):
+        """Odoo is the master: an edit made in Google never comes into Odoo and is overwritten at the next send."""
         self.switch_on()
-        mails = self.env["mail.mail"].search_count([])
-        timed = self.google.item(summary="Call", start={"dateTime": "2027-01-05T10:00:00-06:00"},
-                                 end={"dateTime": "2027-01-05T11:30:00-06:00"}, description="Notes",
-                                 transparency="transparent", attendees=[{"email": "guest@example.com"}])
-        whole = self.google.item(summary="Fair", start={"date": "2027-02-10"}, end={"date": "2027-02-12"})
-        self.google.item(summary="Office", eventType="workingLocation", start={"date": "2027-02-10"},
-                         end={"date": "2027-02-11"})
-        stats = self.Sync.gcal_sync()
-        self.assertEqual((stats["pull"]["created"], stats["pull"]["full"]), (2, True))
-        call = self.Event.search([("google_connector_event_id", "=", timed["id"])])
-        self.assertEqual((call.name, call.start, call.stop, call.show_as),
-                         ("Call", datetime(2027, 1, 5, 16, 0), datetime(2027, 1, 5, 17, 30), "free"))
-        self.assertIn("Notes", call.description)
-        self.assertFalse(call.partner_ids.filtered(lambda p: p.email == "guest@example.com"), "no attendee synced")
-        fair = self.Event.search([("google_connector_event_id", "=", whole["id"])])
-        self.assertTrue(fair.allday)
-        self.assertEqual((fair.start_date.isoformat(), fair.stop_date.isoformat()), ("2027-02-10", "2027-02-11"))
-        self.assertFalse(call.google_connector_pending, "what came from Google is not sent back")
-        self.assertEqual(self.google.ops("PATCH"), [])
-        self.assertEqual(self.env["mail.mail"].search_count([]), mails, "nobody emailed")
-        self.assertEqual(self.Sync._gcal_param("sync_token"), "t1")
-        # incremental: only the changes, with the token
-        self.google.calls.clear()
-        self.google.touch(timed["id"], summary="Call (new time)")
-        self.google.touch(whole["id"], status="cancelled")
-        stats = self.Sync.gcal_sync()
-        self.assertEqual(self.google.ops("GET")[0][2].get("syncToken"), "t1")
-        self.assertEqual((stats["pull"]["updated"], stats["pull"]["archived"]), (1, 1))
-        self.assertEqual(call.name, "Call (new time)")
-        self.assertFalse(fair.active, "deleted in Google: archived in Odoo")
-        self.assertEqual(self.google.ops("DELETE"), [], "and not sent back")
-        # Google forgot the token: everything read again, nothing duplicated
-        self.google.expired = True
-        stats = self.Sync.gcal_sync()
-        self.assertTrue(stats["pull"]["full"])
-        self.assertEqual(self.Event.search_count([("google_connector_event_id", "=", timed["id"])]), 1)
-
-    def test_latest_change_wins(self):
-        self.switch_on()
-        item = self.google.item(summary="Plan", start={"dateTime": "2027-01-05T10:00:00Z"},
-                                end={"dateTime": "2027-01-05T11:00:00Z"}, updated="2026-01-01T00:00:00Z")
-        self.Sync.gcal_sync()
-        event = self.Event.search([("google_connector_event_id", "=", item["id"])])
-        # changed in Odoo now, and in Google earlier (an older update): Odoo's is sent
-        event.name = "Plan (Odoo)"
-        self.google.events[item["id"]].update(summary="Plan (Google, older)", etag='"old-2"',
-                                              updated="2026-01-02T00:00:00Z")
-        self.google.changed.append(item["id"])
-        self.Sync.gcal_sync()
-        self.assertEqual(event.name, "Plan (Odoo)")
-        self.assertEqual(self.google.events[item["id"]]["summary"], "Plan (Odoo)")
-        # changed in Google later: Google's comes in
-        self.google.touch(item["id"], summary="Plan (Google, newer)")
-        self.Sync.gcal_sync()
-        self.assertEqual(event.name, "Plan (Google, newer)")
-
-    def test_changed_on_both_sides_before_a_read(self):
-        """Odoo sends with the etag it last read: Google changed meanwhile (412), the latest change wins."""
-        self.switch_on()
-        event = self.event(name="Both")
+        event = self.event(name="Board meeting", location="Office")
         self.Sync.gcal_sync()
         gid = event.google_connector_event_id
-        # Google changed earlier than Odoo: Odoo's is sent anyway
-        self.google.events[gid].update(summary="Google, earlier", etag='"x-2"', updated="2026-01-02T00:00:00Z")
-        event.name = "Odoo, later"
-        self.Sync._gcal_push(self.google, CAL)
-        self.assertEqual(self.google.events[gid]["summary"], "Odoo, later")
-        # Google changed later than Odoo: Google's comes in, nothing sent
-        event.name = "Odoo, earlier"
-        self.google.events[gid].update(summary="Google, later", etag='"x-9"',
-                                       updated=(datetime.utcnow() + timedelta(hours=1)).isoformat() + "Z")
-        self.Sync._gcal_push(self.google, CAL)
-        self.assertEqual(event.name, "Google, later")
-        self.assertFalse(event.google_connector_pending)
-        self.assertEqual(event.google_connector_etag, '"x-9"')
+        self.google.touch(gid, summary="Edited in Google", location="Elsewhere")
+        self.Sync.gcal_sync()  # nothing to send, nothing read
+        self.assertEqual((event.name, event.location), ("Board meeting", "Office"), "never read back")
+        self.assertFalse(self.google.ops("GET")[1:], "Google's events are never read")
+        event.description = "<p>Agenda</p>"
+        self.Sync.gcal_sync()
+        item = self.google.events[gid]
+        self.assertEqual((item["summary"], item["location"]), ("Board meeting", "Office"), "Odoo's copy wins")
+        self.assertEqual(self.Event.search_count([("google_connector_event_id", "=", gid)]), 1)
+        # cancelled in Google: never archived in Odoo, made live again at the next send
+        self.google.touch(gid, status="cancelled")
+        event.name = "Board meeting (moved)"
+        self.Sync.gcal_sync()
+        self.assertTrue(event.active)
+        self.assertEqual((item["status"], item["summary"]), ("confirmed", "Board meeting (moved)"))
 
-    def test_gone_in_google_archived_in_odoo(self):
+    def test_deleted_in_google_made_again(self):
         self.switch_on()
         event = self.event(name="Purged")
         self.Sync.gcal_sync()
         del self.google.events[event.google_connector_event_id]
         event.name = "Purged (changed)"
         self.Sync.gcal_sync()
-        self.assertFalse(event.active, "deleted in Google: archived in Odoo, not made again")
-        self.assertEqual(len(self.google.ops("POST")), 1)
+        self.assertTrue(event.active, "never archived in Odoo")
+        self.assertEqual(len(self.google.ops("POST")), 2, "made again in Google")
+        self.assertEqual(self.google.events[event.google_connector_event_id]["summary"], "Purged (changed)")
 
     def test_recurring_occurrences_not_duplicated(self):
         self.switch_on()
-        for day in (5, 12, 19):
-            self.google.item(id="series_202701%02dT100000Z" % day, recurringEventId="series", summary="Weekly",
-                             start={"dateTime": "2027-01-%02dT10:00:00Z" % day},
-                             end={"dateTime": "2027-01-%02dT11:00:00Z" % day})
-        self.Sync.gcal_sync()
-        self.assertEqual(self.Event.search_count([("name", "=", "Weekly")]), 3)
-        self.Sync._gcal_set("sync_token", "")  # read everything again
-        self.Sync.gcal_sync()
-        self.assertEqual(self.Event.search_count([("name", "=", "Weekly")]), 3, "read twice, kept once")
-        self.assertEqual(self.google.ops("POST"), [], "Google's occurrences are not sent back as new events")
         # an Odoo recurrence: each occurrence one Google event, once
         self.event(name="Standup", recurrency=True, rrule_type="daily", interval=1, count=3, end_type="count")
         self.Sync.gcal_sync()
@@ -375,22 +293,10 @@ class TestGoogleCalendarSync(TransactionCase):
         self.assertEqual(len(self.google.ops("POST")), 3)
         self.assertEqual(len(set(standups.mapped("google_connector_event_id"))), 3)
 
-    def test_run_cut_off_finds_its_event(self):
-        """Sent to Google but its id not kept (a run cut off): Google's copy is linked again, not duplicated."""
-        self.switch_on()
-        event = self.event(name="Lost link")
-        self.Sync.gcal_sync()
-        gid = event.google_connector_event_id
-        event.with_context(mtbg_google_silent=True).write({"google_connector_event_id": False,
-                                                           "google_connector_etag": False})
-        self.google.touch(gid)
-        self.Sync.gcal_sync()
-        self.assertEqual(event.google_connector_event_id, gid)
-        self.assertEqual(self.Event.search_count([("name", "=", "Lost link")]), 1)
-
     def test_google_error_kept_for_the_card(self):
         self.switch_on()
-        with patch.object(type(self.Sync), "_gcal_pull", side_effect=GoogleError("Google says no")):
+        self.event(name="Something to send")
+        with patch.object(type(self.Sync), "_gcal_push", side_effect=GoogleError("Google says no")):
             self.Sync._cron_sync()
         self.assertEqual(self.Sync._gcal_param("last_error"), "Google says no")
         card = next(c for c in self.env["google.connector.app"].google_card_data() if c["code"] == "calendar")
@@ -421,14 +327,9 @@ class TestGoogleCalendarSync(TransactionCase):
                                                                        "failed": 0}, "unchanged: nothing sent")
             self.assertEqual(self.google.events[link.google_event_id]["extendedProperties"]["private"]["odoo_source"],
                              "test,res.partner,%s" % partner.id)
-            self.google.touch(link.google_event_id)
-            self.google.item(summary="Departure", start={"date": "2027-05-01"}, end={"date": "2027-05-02"},
-                             extendedProperties={"private": {"mtbg_ref": "x,1"}})
             self.Sync._gcal_set("id", CAL)
-            self.Sync._gcal_set("sync", "1")
             self.Sync.gcal_sync()
-            self.assertFalse(self.Event.search([("name", "in", ("Source record", "Departure"))]),
-                             "a source's events are never read back as Odoo events")
+            self.assertFalse(self.Event.search([("name", "=", "Source record")]), "never an Odoo event")
             partner.name = "Source renamed"
             self.assertEqual(self.Sync.gcal_sync()["sources"]["test"]["updated"], 1)
             self.assertEqual(self.google.events[link.google_event_id]["summary"], "Source renamed")
@@ -436,6 +337,41 @@ class TestGoogleCalendarSync(TransactionCase):
             self.assertEqual(self.Sync.gcal_sync()["sources"]["test"]["deleted"], 1)
             self.assertFalse(link.exists())
         self.assertNotIn("sources", self.Sync.gcal_sync(), "no source: nothing to do")
+
+    def test_migration_removes_the_two_way_sync(self):
+        """19.0.1.8.1: the 5-minute job and the two-way parameters go; a calendar chosen while the two-way sync
+        was off is forgotten (nothing starts copying by itself), one chosen while it was on is kept."""
+        import importlib.util
+        from pathlib import Path
+        path = Path(calendar_sync.__file__).parent.parent / "migrations" / "19.0.1.8.1" / "post-migrate.py"
+        spec = importlib.util.spec_from_file_location("google_connector_1_8_1", path)
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        ICP = self.env["ir.config_parameter"].sudo()
+
+        def old_site(sync):
+            cron = self.env["ir.cron"].create({
+                "name": "Google connector: Calendar sync", "model_id": self.cron.model_id.id, "state": "code",
+                "code": "model._cron_sync()", "interval_number": 5, "interval_type": "minutes"})
+            self.env["ir.model.data"].create({"module": "google_connector", "name": "ir_cron_google_calendar_sync",
+                                              "model": "ir.cron", "res_id": cron.id, "noupdate": True})
+            for key, value in (("sync", sync), ("sync_token", "t9"), ("token_for", CAL), ("id", CAL),
+                               ("last_stats", "(1 created)")):
+                ICP.set_param("google_connector.calendar_" + key, value)
+            return cron
+
+        cron = old_site("1")
+        migration.migrate(self.env.cr, "19.0.1.8.0")
+        migration.migrate(self.env.cr, "19.0.1.8.0")  # twice: nothing more
+        self.assertFalse(cron.exists())
+        self.assertFalse(self.env.ref("google_connector.ir_cron_google_calendar_sync", raise_if_not_found=False))
+        for key in ("sync", "sync_token", "token_for", "last_stats"):
+            self.assertFalse(ICP.get_param("google_connector.calendar_" + key), key)
+        self.assertEqual(self.Sync._gcal_calendar_id(), CAL, "the two-way sync was on: its calendar kept")
+        self.assertTrue(self.cron.active, "the copy's own job stays")
+        old_site("0")
+        migration.migrate(self.env.cr, "19.0.1.8.0")
+        self.assertFalse(self.Sync._gcal_calendar_id(), "it was off: nothing starts by itself")
 
     def test_constants(self):
         self.assertEqual(calendar_sync.parse_google_time("2027-01-05T10:00:00-06:00"), datetime(2027, 1, 5, 16, 0))

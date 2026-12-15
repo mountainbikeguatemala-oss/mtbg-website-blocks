@@ -2,6 +2,14 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'google_connector-*'`.
 
+## 19.0.1.8.1 · 2026-12-15
+
+- **Google Calendar is a copy to Google only: Odoo is the master** (owner, 2026-12-15: "Odoo is master record no two way sync"), like Google Contacts. The card says "Copy to Google (Odoo is the master)"; its settings link is "Copy to Google".
+- Nothing is read from Google any more: no syncToken read, no Google edits, cancellations or new events into `calendar.event`, no "newer side wins" (no If-Match: Odoo's copy overwrites Google's). An edit made in Google is overwritten at the event's next change in Odoo; an event deleted in Google is made again then (never archived in Odoo). Archived or deleted in Odoo: still deleted in Google. Attendees are not sent, nobody is emailed.
+- No Two-way sync switch: the copy runs when the card is on with Writes allowed and a calendar is chosen in its settings (choosing it, or "Copy to Google now", sends the events from 30 days ago not in Google yet). Odoo's changes start the job within the minute; the job "Google connector: copy the calendar to Google" runs hourly as a safety net (the 5-minute read job is gone).
+- Read access only for Load calendars: `calendar.calendarlist.readonly` (was `calendar.readonly`); write `calendar.events`; optional `calendar.app.created` (Create calendar).
+- Migration: the 5-minute job and the parameters of the two-way sync (its switch, Google's sync token, its counts) are removed; a calendar chosen while the two-way sync was off is forgotten, so nothing starts copying by itself. Events already sent keep their Google ids.
+
 ## 19.0.1.8.0 · 2026-12-15
 
 - **Google Calendar and Google Contacts are the connector's own** (owner, 2026-12-15: "both of those google syncs work on [the site] they should natively part of google connector"): any site with the connector has both cards in Settings › Google, nothing else to install. The connector now depends on Odoo's Calendar (installed with it when missing).
@@ -12,11 +20,11 @@ Every version of this extension, newest first. Tags: `git tag -l 'google_connect
 
 ### Moving the Tours' Google Calendar glue onto the engine (next step, not done here)
 
-- Its `_google_app_specs` may stay as it is (its settings stay the card's Settings; the two-way sync shows as the "Calendar two-way sync" link); better: `specs.setdefault("calendar", {}).update(...)` with only its own keys.
+- Its `_google_app_specs` may stay as it is (its settings stay the card's Settings; the calendar copy shows as the "Copy to Google" link); better: `specs.setdefault("calendar", {}).update(...)` with only its own keys.
 - Replace `mtbg.google.calendar.event` by `google.calendar.link`: a post-migrate `INSERT INTO google_calendar_link (source, res_model, res_id, calendar_id, google_event_id, html_link, fingerprint, state, error, last_sync, create_uid, create_date, write_uid, write_date) SELECT ... FROM mtbg_google_calendar_event ON CONFLICT DO NOTHING` (same columns), then drop its model.
 - Its sources become `google.calendar.source._google_calendar_sources()` entries: the same dicts plus `calendar_id` (a callable reading its company / shifts calendar parameter) and `on` (its Sync and per-kind switches); its cron goes (the connector's runs them), its `_mtbg_google_notify` calls `env["google.calendar.sync"]._google_calendar_changed()`.
 - Its settings keep the company and shifts calendars; Load calendars / Create calendar can call `google.calendar.sync.gcal_calendars()` / `gcal_create_calendar()`.
-- Its departures, rentals and shifts are not `calendar.event`, so the two-way sync never sends them; if the two-way sync uses the same Google calendar as the company calendar, their Google events are still never read back into Odoo: the engine skips events carrying a `mtbg_ref` or `odoo_source` private property, and those of `google.calendar.link`.
+- Its departures, rentals and shifts are not `calendar.event`, so the calendar copy never sends them; since 19.0.1.8.1 nothing is read from Google, so sharing a Google calendar with them is safe.
 
 ## 19.0.1.7.3 · 2026-12-12
 

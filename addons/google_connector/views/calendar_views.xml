@@ -5,16 +5,16 @@
         <field name="model">google.calendar.settings</field>
         <field name="arch" type="xml">
             <form string="Google Calendar">
-                <h4>Odoo's calendar and a Google calendar, both ways</h4>
+                <h4>Copy to Google (Odoo is the master)</h4>
                 <p class="text-muted">
-                    An event made, changed, archived or deleted in Odoo is sent to the Google calendar within the
-                    minute (with Writes allowed); what changes in Google comes into Odoo every 5 minutes (deleted in
-                    Google: archived in Odoo). The latest change wins. Repeating Google events come in as their single
-                    occurrences. Attendees are not synced and nobody gets an email from Google or Odoo.
+                    Odoo's calendar events are copied to the Google calendar chosen here: an event made, changed,
+                    archived or deleted in Odoo is sent within the minute (with Writes allowed on the card). Nothing
+                    is read back from Google: an edit made in Google is overwritten at the event's next change in
+                    Odoo, and an event deleted in Google is made again then. Attendees are not sent and nobody gets
+                    an email from Google.
                 </p>
                 <group>
                     <group>
-                        <field name="sync_on"/>
                         <field name="calendar_id"/>
                     </group>
                     <group>
@@ -32,7 +32,7 @@
                 <footer>
                     <button name="action_save" type="object" string="Save" class="btn-primary"/>
                     <button name="action_load_calendars" type="object" string="Load calendars" icon="fa-refresh"/>
-                    <button name="action_sync_now" type="object" string="Sync now" invisible="not sync_on or not calendar_id"/>
+                    <button name="action_sync_now" type="object" string="Copy to Google now" invisible="not calendar_id"/>
                     <button special="cancel" string="Close"/>
                 </footer>
             </form>

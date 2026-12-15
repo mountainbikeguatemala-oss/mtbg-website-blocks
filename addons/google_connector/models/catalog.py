@@ -44,9 +44,9 @@ FIRST_SYNC = {
     "contacts": "Nothing is copied to Google until Copy to Google: Open the card's settings, switch the copy on, "
                 "Reconnect the account once, Count first, then Copy to Google. After that what changes is sent every "
                 "hour.",
-    "calendar": "Nothing is synced until the two-way sync is switched on: Open the card's settings, Load calendars "
-                "(or Create calendar), choose it, switch Two-way sync on, Save. After that Odoo's changes go within "
-                "the minute and Google's come every 5 minutes.",
+    "calendar": "Nothing is copied until a calendar is chosen: Open the card's settings, Load calendars (or "
+                "Create calendar), choose it, Save (with Writes allowed). After that Odoo's changes go within the "
+                "minute; nothing is read back from Google (Odoo is the master).",
     "reviews": "No review comes in until the review account finds its locations: Reviews › Accounts › the Google "
                "account › Find Locations, then Sync Now. After that the reviews sync every day.",
     "search_console": "Nothing is in the Search Console reports until the property is chosen: Open, choose the "
