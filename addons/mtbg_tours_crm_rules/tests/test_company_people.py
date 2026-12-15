@@ -41,7 +41,7 @@ class TestEmployeeType(TransactionCase):
     def test_person_created_under_a_company_is_its_vendor_employee(self):
         """0.7.1: from a company page (any type: here a lead), the person is a Vendor employee working for it."""
         for kind in ('vendor', 'lead'):
-            company = self.env['res.partner'].create({'name': 'NETFOR %s' % kind, 'is_company': True,
+            company = self.env['res.partner'].create({'name': 'Acme Field Services %s' % kind, 'is_company': True,
                                                       'mtbg_contact_type': kind})
             person = self.env['res.partner'].with_context(default_parent_id=company.id).create(
                 {'name': 'Russell', 'parent_id': company.id})
@@ -50,7 +50,7 @@ class TestEmployeeType(TransactionCase):
             self.assertEqual(person.parent_id, company)
 
     def test_works_for_any_company(self):
-        lead_co = self.env['res.partner'].create({'name': 'NETFOR', 'is_company': True, 'mtbg_contact_type': 'lead'})
+        lead_co = self.env['res.partner'].create({'name': 'Acme Field Services', 'is_company': True, 'mtbg_contact_type': 'lead'})
         person = self.env['res.partner'].create({'name': 'Russell'})
         domain = self.env['res.partner']._fields['mtbg_works_for_id'].domain
         self.assertNotIn('mtbg_contact_type', domain)
@@ -58,7 +58,7 @@ class TestEmployeeType(TransactionCase):
         self.assertEqual(person.parent_id, lead_co)
 
     def test_made_vendor_employee_under_a_company(self):
-        company = self.env['res.partner'].create({'name': 'NETFOR', 'is_company': True, 'mtbg_contact_type': 'lead'})
+        company = self.env['res.partner'].create({'name': 'Acme Field Services', 'is_company': True, 'mtbg_contact_type': 'lead'})
         person = self.env['res.partner'].create({'name': 'Russell'})
         super(type(person), person).write({'parent_id': company.id})
         person.write({'mtbg_contact_type': 'vendor_employee'})
