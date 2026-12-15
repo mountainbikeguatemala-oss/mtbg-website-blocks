@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- the donut: the ring (a slice per item), the total in the middle, the legend beside it -->
+    <t t-name="mtbg_backend_ui.Donut">
+        <div class="d-flex flex-wrap align-items-center gap-3 o_mtbg_donut_block">
+            <svg viewBox="0 0 100 100" class="o_mtbg_donut" role="img" t-att-aria-label="props.title or 'Chart'">
+                <circle cx="50" cy="50" r="40" class="o_mtbg_donut_track"/>
+                <t t-foreach="slices" t-as="slice" t-key="slice.index">
+                    <circle t-if="slice.length" cx="50" cy="50" r="40" t-attf-class="o_mtbg_donut_slice is-static mtbg_tone-{{slice.tone}}"
+                            t-att-stroke-dasharray="slice.length + ' ' + slice.gap" t-att-stroke-dashoffset="slice.offset"
+                            transform="rotate(-90 50 50)">
+                        <title t-esc="slice.item.label + ': ' + slice.item.value + ' (' + slice.share + '%)'"/>
+                    </circle>
+                </t>
+                <text t-if="props.total" x="50" y="47" text-anchor="middle" class="o_mtbg_donut_total" t-esc="props.total"/>
+                <text t-if="props.totalLabel" x="50" y="60" text-anchor="middle" class="o_mtbg_donut_second" t-esc="props.totalLabel"/>
+            </svg>
+            <ul class="list-unstyled mb-0 o_mtbg_donut_legend is-static">
+                <li t-if="props.title" class="small text-muted fw-bold" t-esc="props.title"/>
+                <li t-foreach="slices" t-as="slice" t-key="slice.index">
+                    <span t-attf-class="o_mtbg_donut_dot mtbg_tone-{{slice.tone}}"/>
+                    <span t-esc="slice.item.label"/>
+                    <span class="fw-bold ms-2" t-esc="slice.item.value"/>
+                    <span t-if="slice.length" class="text-muted small ms-1"><t t-esc="slice.share"/>%</span>
+                </li>
+                <li t-if="props.note" class="small text-muted o_mtbg_donut_note" t-esc="props.note"/>
+            </ul>
+        </div>
+    </t>
+</templates>

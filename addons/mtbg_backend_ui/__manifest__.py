@@ -1,6 +1,6 @@
 {
     'name': 'Admin Interface',
-    'version': '19.0.0.3.4',
+    'version': '19.0.0.4.0',
     # where the updater gets it (the universal repo; owner, 2026-11-11: the one admin module, from Tours Core 0.7.0)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -14,6 +14,9 @@ The admin's shared screens, for any Odoo database (no website needed; Tours Core
 * Boards (``mtbg.board.mixin``, ``js_class="mtbg_board_kanban"``): a kanban laid out by the board chosen above it
   (columns, order, a total per column), folds, colours per stage, "Things missing" and "Time to start" columns.
 * Record cards (``mtbg.card.mixin``): one card per model, drawn the same everywhere; its look set in the card editor.
+* Record sections (``mtbg.sections.mixin``, widget ``mtbg_record_sections``, from Tours Core): a record page presents
+  what its modules give as data (figures, facts, tables, cards, tiles, a framed page, a donut, buttons), in one style.
+* The donut (``@mtbg_backend_ui/donut/donut``): a hollow round chart with its legend, in the admin look's tones.
 * The settings page (the lists' and boards' cog): the card, the boards, the modules' own tabs, Import / Export.
 * Dark mode for the whole admin (the user menu's switch).
 * Each user's screen choices kept on the server (columns picked, folds), on every browser and device.
@@ -39,6 +42,9 @@ Who may change boards, cards, settings pages and texts: administrators (a suite 
             'mtbg_backend_ui/static/src/user_prefs/*',
             'mtbg_backend_ui/static/src/text_setting/*',
             'mtbg_backend_ui/static/src/record_card/*',
+            # a record page's sections (from Tours Core, 0.4.0) and their donut
+            'mtbg_backend_ui/static/src/donut/*',
+            'mtbg_backend_ui/static/src/record_sections/*',
             'mtbg_backend_ui/static/src/choice_buttons/*',
             'mtbg_backend_ui/static/src/card_editor/*',
             'mtbg_backend_ui/static/src/dark/color_scheme.js',

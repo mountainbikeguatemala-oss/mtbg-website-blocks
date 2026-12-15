@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- the record's sections: what extensions give as data, presented in one style -->
+    <t t-name="mtbg_backend_ui.RecordSections">
+        <div t-attf-class="mtbg_rs {{props.bare ? 'is-bare' : ''}}">
+            <section t-foreach="state.sections" t-as="section" t-key="section.key + state.key" t-attf-class="mtbg_rs_section is-{{section.key}}"
+                     t-att-id="'mtbg_rs_' + section.key">
+                <div t-if="!props.bare" class="mtbg_rs_head">
+                    <h2 class="mtbg_rs_title"><t t-esc="section.title"/>
+                        <span t-if="section.count !== undefined" class="mtbg_rs_count ms-2" t-esc="section.count"/></h2>
+                    <!-- its buttons, at the heading's right -->
+                    <t t-foreach="section.blocks" t-as="block" t-key="block_index">
+                        <div t-if="block.type === 'actions'" class="mtbg_rs_actions">
+                            <button t-foreach="block.items" t-as="item" t-key="item.method" type="button"
+                                    t-attf-class="btn btn-sm {{item.danger ? 'btn-danger' : item.primary ? 'btn-primary' : 'btn-secondary'}}" t-on-click="() => this.run(item)">
+                                <i t-if="item.icon" t-attf-class="fa {{item.icon}} me-1"/><t t-esc="item.label"/></button>
+                        </div>
+                    </t>
+                </div>
+                <t t-foreach="section.blocks" t-as="block" t-key="block_index">
+                    <!-- big numbers in a row -->
+                    <div t-if="block.type === 'figures'" class="mtbg_rs_figures">
+                        <div t-foreach="block.items" t-as="item" t-key="item_index" class="mtbg_rs_figure">
+                            <div class="mtbg_rs_label" t-esc="item.label"/>
+                            <div t-attf-class="mtbg_rs_value is-{{item.level or 'plain'}}" t-esc="item.value"/>
+                        </div>
+                    </div>
+                    <!-- label / value pairs -->
+                    <dl t-elif="block.type === 'facts'" class="mtbg_rs_facts">
+                        <t t-foreach="block.items" t-as="item" t-key="item_index">
+                            <div class="mtbg_rs_fact">
+                                <dt class="mtbg_rs_label" t-esc="item.label"/>
+                                <dd><span t-if="item.level" t-attf-class="mtbg_rs_badge is-{{item.level}}" t-esc="item.value"/>
+                                    <t t-else="" t-esc="item.value"/></dd>
+                            </div>
+                        </t>
+                    </dl>
+                    <!-- a table -->
+                    <div t-elif="block.type === 'table'" class="mtbg_rs_table">
+                        <h3 t-if="block.title" class="mtbg_rs_subtitle"><t t-esc="block.title"/>
+                            <span class="mtbg_rs_count" t-esc="block.rows.length"/></h3>
+                        <!-- desktop: the table; phones: a card per row (below) -->
+                        <table t-if="block.rows.length" class="table table-sm align-middle mb-0 d-none d-md-table">
+                            <thead><tr><th t-foreach="block.columns" t-as="col" t-key="col.key"
+                                           t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/></tr></thead>
+                            <tbody>
+                                <tr t-foreach="block.rows" t-as="row" t-key="row_index" t-att-class="{'is-open': row._open}"
+                                    t-on-click="() => this.openRow(row)" t-att-title="row._open ? 'Open' : ''">
+                                    <td t-foreach="block.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
+                                        <t t-set="c" t-value="cell(row[col.key])"/>
+                                        <span t-if="col.kind === 'status' and c.text" t-attf-class="mtbg_rs_badge is-{{c.level or 'muted'}}" t-esc="c.text"/>
+                                        <a t-elif="c.url and c.text" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
+                                        <t t-else="" t-esc="c.text"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot t-if="block.total"><tr>
+                                <td t-foreach="block.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}" t-esc="block.total[col.key] or ''"/>
+                            </tr></tfoot>
+                        </table>
+                        <div t-if="block.rows.length" class="mtbg_rs_tcards d-md-none">
+                            <t t-set="parts" t-value="cardParts(block)"/>
+                            <div t-foreach="block.rows" t-as="row" t-key="row_index" class="mtbg_rs_tcard"
+                                 t-att-class="{'is-open': row._open}" t-on-click="() => this.openRow(row)">
+                                <div class="mtbg_rs_tcard_head">
+                                    <span class="mtbg_rs_tcard_title" t-esc="cell(row[parts.head.key]).text"/>
+                                    <t t-if="parts.status">
+                                        <t t-set="st" t-value="cell(row[parts.status.key])"/>
+                                        <span t-if="st.text" t-attf-class="mtbg_rs_badge is-{{st.level or 'muted'}}" t-esc="st.text"/>
+                                    </t>
+                                </div>
+                                <dl class="mtbg_rs_tcard_rows">
+                                    <t t-foreach="parts.rest" t-as="col" t-key="col.key">
+                                        <t t-set="c" t-value="cell(row[col.key])"/>
+                                        <t t-if="c.text !== '' and c.text !== false">
+                                            <dt t-esc="col.label"/>
+                                            <dd t-attf-class="is-{{col.kind or 'text'}}">
+                                                <a t-if="c.url" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
+                                                <t t-else="" t-esc="c.text"/></dd>
+                                        </t>
+                                    </t>
+                                </dl>
+                            </div>
+                            <dl t-if="block.total" class="mtbg_rs_tcard_rows mtbg_rs_tcard_total">
+                                <t t-foreach="block.columns" t-as="col" t-key="col.key">
+                                    <t t-if="block.total[col.key] and col.kind === 'money'">
+                                        <dt t-esc="col.label"/><dd class="is-money" t-esc="block.total[col.key]"/>
+                                    </t>
+                                </t>
+                            </dl>
+                        </div>
+                        <div t-if="!block.rows.length" class="mtbg_rs_empty" t-esc="block.empty or 'None'"/>
+                    </div>
+                    <!-- record cards, side by side (past ones greyer, after a line) -->
+                    <div t-elif="block.type === 'cards'" class="mtbg_rs_cards">
+                        <t t-set="past_at" t-value="firstPast(block.items)"/>
+                        <t t-foreach="block.items" t-as="item" t-key="item.model + item.id">
+                            <div t-if="item_index === past_at" class="mtbg_rs_past_line">Past</div>
+                            <div t-attf-class="mtbg_rs_card {{item.past ? 'is-past' : ''}}">
+                                <RecordCard model="item.model" resId="item.id"/>
+                            </div>
+                        </t>
+                        <div t-if="!block.items.length" class="mtbg_rs_empty" t-esc="block.empty or 'None'"/>
+                    </div>
+                    <!-- small cards made of data (an invoice) -->
+                    <div t-elif="block.type === 'tiles'" class="mtbg_rs_cards">
+                        <t t-set="past_at" t-value="firstPast(block.items)"/>
+                        <t t-foreach="block.items" t-as="tile" t-key="tile_index">
+                            <div t-if="tile_index === past_at" class="mtbg_rs_past_line">Past</div>
+                            <div t-attf-class="mtbg_rs_tile {{tile.past ? 'is-past' : ''}} {{tile.open ? 'is-open' : ''}}"
+                                 t-on-click="() => this.openTile(tile)">
+                                <div class="mtbg_rs_tile_head">
+                                    <span class="mtbg_rs_tile_title" t-esc="tile.title"/>
+                                    <span t-if="tile.status" t-attf-class="mtbg_rs_badge is-{{tile.status.level or 'muted'}}" t-esc="tile.status.text"/>
+                                </div>
+                                <div t-foreach="tile.lines or []" t-as="line" t-key="line_index" class="mtbg_rs_tile_line" t-esc="line"/>
+                                <div t-if="tile.figures" class="mtbg_rs_tile_figures">
+                                    <div t-foreach="tile.figures" t-as="fig" t-key="fig_index">
+                                        <div class="mtbg_rs_label" t-esc="fig.label"/>
+                                        <div t-attf-class="mtbg_rs_tile_value is-{{fig.level or 'plain'}}" t-esc="fig.value"/>
+                                    </div>
+                                </div>
+                                <div t-if="tile.links" class="mtbg_rs_tile_links">
+                                    <button t-foreach="tile.links" t-as="link" t-key="link_index" type="button" class="btn btn-sm btn-secondary"
+                                            t-on-click="(ev) => this.followLink(ev, link, tile)">
+                                        <i t-attf-class="fa {{link.icon or (link.open ? 'fa-file-text-o' : link.copy ? 'fa-clipboard' : 'fa-external-link')}} me-1"/><t t-esc="link.label"/></button>
+                                </div>
+                            </div>
+                        </t>
+                        <div t-if="!block.items.length" class="mtbg_rs_empty" t-esc="block.empty or 'None'"/>
+                    </div>
+                    <!-- a donut: the shares of a whole (e.g. where a job's pay goes), its legend beside it -->
+                    <div t-elif="block.type === 'donut'" class="mtbg_rs_donut">
+                        <Donut t-if="block.items.length" items="block.items" total="block.total or ''" totalLabel="block.total_label or ''"
+                               title="block.title or ''" note="block.note or ''"/>
+                        <div t-else="" class="mtbg_rs_empty" t-esc="block.empty or 'None'"/>
+                    </div>
+                    <!-- jumps to other sections of the page -->
+                    <div t-elif="block.type === 'links'" class="mtbg_rs_links">
+                        <button t-foreach="block.items" t-as="link" t-key="link_index" type="button" class="btn btn-link btn-sm px-0"
+                                t-on-click="() => this.jump(link.section)">
+                            <t t-esc="link.label"/><i class="fa fa-angle-double-down ms-1"/></button>
+                    </div>
+                    <!-- a framed page, grown to its height; a block with ``fold`` (its key): closed under "Show ..." until
+                         opened, open or closed kept per user (owner, 2026-11-09: "an accordion fold down") -->
+                    <div t-elif="block.type === 'document'" class="mtbg_rs_document_wrap">
+                        <button t-if="block.fold" type="button" class="btn btn-link btn-sm px-0 mtbg_rs_fold"
+                                t-att-aria-expanded="isOpen(block) ? 'true' : 'false'" t-on-click="() => this.toggleFold(block)">
+                            <t t-if="isOpen(block)">Hide <t t-esc="block.fold_label or block.title or section.title"/> ▴</t>
+                            <t t-else="">Show <t t-esc="block.fold_label or block.title or section.title"/> ▾</t>
+                        </button>
+                        <iframe t-if="isOpen(block)" class="mtbg_rs_document" t-att-src="block.url" t-att-title="block.title or section.title"
+                                loading="lazy" onload="try { this.style.height = (this.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) {}"/>
+                    </div>
+                </t>
+            </section>
+        </div>
+    </t>
+</templates>

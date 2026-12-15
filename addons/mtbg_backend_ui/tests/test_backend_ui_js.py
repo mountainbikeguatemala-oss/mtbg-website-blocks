@@ -24,3 +24,14 @@ class TestCalendarZoomJs(HttpCase):
             self.skipTest("the unit test page does not load with mtbg_tours_booking installed")
         self.browser_js('/web/tests?headless&loglevel=2&preset=desktop&timeout=15000&filter=mtbg_calendar_zoom',
                         "", "", login='admin', timeout=600, success_signal="[HOOT] Test suite succeeded")
+
+
+@tagged('post_install', '-at_install', 'mtbg')
+class TestRecordSectionsJs(HttpCase):
+    """The record sections widget and its donut: the hoot tests of static/tests/record_sections.test.js."""
+
+    def test_record_sections_hoot(self):
+        if self.env['ir.module.module'].search_count([('name', '=', 'mtbg_tours_booking'), ('state', '=', 'installed')]):
+            self.skipTest("the unit test page does not load with mtbg_tours_booking installed")
+        self.browser_js('/web/tests?headless&loglevel=2&preset=desktop&timeout=15000&filter=mtbg_record_sections',
+                        "", "", login='admin', timeout=600, success_signal="[HOOT] Test suite succeeded")

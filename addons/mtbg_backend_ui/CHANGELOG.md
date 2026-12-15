@@ -2,6 +2,14 @@
 
 Every version of this module, newest first. Tags: `git tag -l 'mtbg_backend_ui-*'`.
 
+## 19.0.0.4.0 (2026-12-15)
+
+- **Record sections are here** (owner, 2026-12-15: another site's work order page "like the booking page", the formatting reused): the mixin `mtbg.sections.mixin` (`_mtbg_record_sections`, `mtbg_record_sections`, `mtbg_section_call`, the `_mtbg_section_money / _date / _choice` helpers), the widget `mtbg_record_sections` (template `mtbg_backend_ui.RecordSections`) and its styles moved from Tours Core, unchanged. A suite filters sections with the new hook `_mtbg_sections_shown(sections)` (Tours Core 19.0.0.10.0 keeps its audiences there). Its Spanish came along.
+- **A donut block** (`{type: 'donut', items: [{label, value, amount, tone?}], total, total_label?, title?, note?}`, helper `_mtbg_section_donut`): the hollow round chart of a departure's Profitability as a shared component `@mtbg_backend_ui/donut/donut` (`Donut`, styles `o_mtbg_donut*`).
+- **Table cells with a link**: a cell `{text, url}` (tel:, mailto:, a page) is a link; clicked, it does not open the row.
+- Ship with Tours Core 19.0.0.10.0 (one Update all): with an older Core the widget would be registered twice.
+- Tests: `TestRecordSections` (the server contract), `TestRecordSectionsJs` (hoot: `static/tests/record_sections.test.js`).
+
 ## 19.0.0.3.3 (2026-12-03)
 
 - **Pinch zoom on the receipt** (owner, 2026-12-03: "2-finger pinch zoom on this receipt image while having the fields available to enter all on the same page"). Shown bigger, the receipt sits in a box under half the screen, kept at the top while the fields scroll under it. Two fingers zoom in (up to 6x) at the point between them, one finger moves the zoomed photo, and pinching back under 1x returns it to its size. A tap on a zoomed-in photo does nothing; at its size it shows it smaller again.

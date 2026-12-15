@@ -1,0 +1,313 @@
+// a record page's sections (from Tours Core, Admin Look 19.0.0.4.0): the modules' data, presented the same way everywhere
+.mtbg_rs {
+    width: 100%;
+
+    .mtbg_rs_section {
+        margin-top: 1.75rem;
+    }
+
+    .mtbg_rs_head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .5rem 1rem;
+        padding-bottom: .5rem;
+        margin-bottom: .9rem;
+        border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    }
+
+    .mtbg_rs_title {
+        flex: 1;
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 600;
+    }
+
+    .mtbg_rs_actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+
+    .mtbg_rs_label {
+        font-size: .75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--bs-secondary-color, #6c757d);
+    }
+
+    // big numbers
+    .mtbg_rs_figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 2.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .mtbg_rs_value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+
+        &.is-success { color: var(--bs-success, #198754); }
+        &.is-warning { color: var(--bs-warning-text-emphasis, #997404); }
+        &.is-danger { color: var(--bs-danger, #dc3545); }
+        &.is-info { color: var(--bs-info-text-emphasis, #055160); }
+        &.is-muted { color: var(--bs-secondary-color, #6c757d); }
+    }
+
+    // label / value pairs
+    .mtbg_rs_facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: .6rem 2rem;
+        margin: 0 0 1rem;
+
+        dd {
+            margin: 0;
+            font-size: .95rem;
+        }
+    }
+
+    .mtbg_rs_badge {
+        display: inline-block;
+        padding: .1em .65em;
+        border-radius: 50rem;
+        font-size: .78rem;
+        font-weight: 600;
+        background: var(--bs-secondary-bg, #e9ecef);
+        color: var(--bs-body-color, #212529);
+
+        &.is-success { background: var(--bs-success, #198754); color: #fff; }
+        &.is-warning { background: var(--bs-warning, #ffc107); color: #000; }
+        &.is-danger { background: var(--bs-danger, #dc3545); color: #fff; }
+        &.is-info { background: var(--bs-info, #0dcaf0); color: #000; }
+    }
+
+    // tables
+    .mtbg_rs_table {
+        margin-bottom: 1.25rem;
+
+        th {
+            font-size: .75rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            color: var(--bs-secondary-color, #6c757d);
+        }
+
+        .is-money {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        tr.is-open {
+            cursor: pointer;
+
+            &:hover td {
+                background: var(--bs-tertiary-bg, #f8f9fa);
+            }
+        }
+
+        tfoot td {
+            font-weight: 700;
+            border-bottom: 0;
+        }
+    }
+
+    // a table's rows as cards on phones
+    .mtbg_rs_tcards {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+
+    .mtbg_rs_tcard {
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        border-radius: .5rem;
+        padding: .5rem .75rem;
+        background: var(--bs-body-bg, #fff);
+
+        &.is-open { cursor: pointer; }
+    }
+
+    .mtbg_rs_tcard_head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        margin-bottom: .25rem;
+    }
+
+    .mtbg_rs_tcard_title {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
+
+    .mtbg_rs_tcard_rows {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: .1rem .75rem;
+        margin: 0;
+        font-size: .875rem;
+
+        dt {
+            font-weight: 400;
+            color: var(--bs-secondary-color, #6c757d);
+        }
+
+        dd {
+            margin: 0;
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .mtbg_rs_tcard_total {
+        padding: .25rem .75rem 0;
+        font-weight: 700;
+    }
+
+    .mtbg_rs_subtitle {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 0 0 .4rem;
+    }
+
+    .mtbg_rs_count {
+        font-size: .72rem;
+        font-weight: 600;
+        padding: 0 .5em;
+        border-radius: 50rem;
+        background: var(--bs-secondary-bg, #e9ecef);
+        color: var(--bs-secondary-color, #6c757d);
+    }
+
+    // a donut
+    .mtbg_rs_donut {
+        margin-bottom: 1rem;
+    }
+
+    .mtbg_rs_link {
+        overflow-wrap: anywhere;
+    }
+
+    .mtbg_rs_empty {
+        font-size: .85rem;
+        color: var(--bs-secondary-color, #6c757d);
+    }
+
+    // a framed page
+    .mtbg_rs_document {
+        display: block;
+        width: 100%;
+        min-height: 600px;
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        border-radius: .5rem;
+        background: #fff;
+    }
+
+    // record cards and data tiles, a phone's width each, side by side
+    .mtbg_rs_cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(#{"min(100%, 20rem)"}, 1fr));
+        gap: .75rem;
+        margin-bottom: 1rem;
+    }
+
+    .mtbg_rs_past_line {
+        grid-column: 1 / -1;
+        font-size: .75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--bs-secondary-color, #6c757d);
+        border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+        padding-top: .25rem;
+    }
+
+    .mtbg_rs_card.is-past,
+    .mtbg_rs_tile.is-past {
+        opacity: .6;
+    }
+
+    .mtbg_rs_tile {
+        display: flex;
+        flex-direction: column;
+        gap: .35rem;
+        padding: .75rem .9rem;
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        border-radius: .5rem;
+        background: var(--bs-body-bg, #fff);
+
+        &.is-open {
+            cursor: pointer;
+
+            &:hover {
+                border-color: var(--bs-primary, #714b67);
+            }
+        }
+    }
+
+    .mtbg_rs_tile_head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+    }
+
+    .mtbg_rs_tile_title {
+        font-weight: 600;
+    }
+
+    .mtbg_rs_tile_line {
+        font-size: .9rem;
+    }
+
+    .mtbg_rs_tile_figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem 1.5rem;
+    }
+
+    .mtbg_rs_tile_value {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+
+        &.is-success { color: var(--bs-success, #198754); }
+        &.is-warning { color: var(--bs-warning-text-emphasis, #997404); }
+        &.is-danger { color: var(--bs-danger, #dc3545); }
+    }
+
+    .mtbg_rs_tile_links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+        margin-top: .25rem;
+    }
+
+    // a header's figures (the contact page's top line): no headings, one row
+    &.is-bare {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 2.5rem;
+
+        .mtbg_rs_section {
+            margin-top: .5rem;
+        }
+
+        .mtbg_rs_figures {
+            margin-bottom: 0;
+        }
+
+        .mtbg_rs_value {
+            font-size: 1.25rem;
+        }
+    }
+}

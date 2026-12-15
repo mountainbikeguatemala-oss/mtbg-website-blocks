@@ -1,0 +1,12 @@
+// the donut (from a departure's Profitability, Tours Logistics Staff 2026-11-08): the admin look's tones, a hollow
+// ring, the total in the middle; light and dark alike
+.o_mtbg_donut { width: 150px; height: 150px; flex: none; }
+.o_mtbg_donut_track { fill: none; stroke: var(--bs-border-color, #dee2e6); stroke-width: 14; }
+.o_mtbg_donut_slice { fill: none; stroke: var(--mtbg-tone); stroke-width: 14; cursor: pointer; transition: opacity 0.15s; }
+.o_mtbg_donut_slice.is-dim, .o_mtbg_donut_legend li.is-dim { opacity: 0.3; }
+.o_mtbg_donut_total { font-size: 10px; font-weight: 700; fill: var(--bs-body-color, #212529); }
+.o_mtbg_donut_second { font-size: 7px; fill: var(--bs-secondary-color, #6c757d); }
+.o_mtbg_donut_legend li { cursor: pointer; display: flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0; }
+.o_mtbg_donut_dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--mtbg-tone); display: inline-block; }
+// a donut that is not a filter
+.o_mtbg_donut_slice.is-static, .o_mtbg_donut_legend.is-static li { cursor: default; }

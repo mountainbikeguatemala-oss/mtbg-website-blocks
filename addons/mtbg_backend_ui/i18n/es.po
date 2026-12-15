@@ -1379,3 +1379,33 @@ msgstr "p. ej. Por tour"
 #: code:addons/mtbg_backend_ui/static/src/card_editor/card_editor.xml:0
 msgid "labels. An empty label shows the built-in one."
 msgstr ". Una etiqueta vacía muestra la predeterminada."
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/record_sections/record_sections.js:0
+msgid "Copied"
+msgstr "Copiado"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/record_sections/record_sections.xml:0
+msgid "Hide"
+msgstr "Ocultar"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/record_sections/record_sections.xml:0
+msgid "Show"
+msgstr "Mostrar"
+
+#. module: mtbg_backend_ui
+#. odoo-python
+#: code:addons/mtbg_backend_ui/models/record_sections.py:0
+msgid "This action is not available here."
+msgstr "Esta acción no está disponible aquí."
+
+#. module: mtbg_backend_ui
+#. odoo-python
+#: code:addons/mtbg_backend_ui/models/record_sections.py:0
+msgid "This record is gone."
+msgstr "Este registro ya no existe."
