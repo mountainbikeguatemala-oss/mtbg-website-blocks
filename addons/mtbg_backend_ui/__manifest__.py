@@ -1,6 +1,6 @@
 {
     'name': 'Admin Interface',
-    'version': '19.0.0.4.0',
+    'version': '19.0.0.5.0',
     # where the updater gets it (the universal repo; owner, 2026-11-11: the one admin module, from Tours Core 0.7.0)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -16,6 +16,9 @@ The admin's shared screens, for any Odoo database (no website needed; Tours Core
 * Record cards (``mtbg.card.mixin``): one card per model, drawn the same everywhere; its look set in the card editor.
 * Record sections (``mtbg.sections.mixin``, widget ``mtbg_record_sections``, from Tours Core): a record page presents
   what its modules give as data (figures, facts, tables, cards, tiles, a framed page, a donut, buttons), in one style.
+* The operations calendar (``mtbg.calendar``, view type ``mtbg_operations_calendar``, from Tours Core): one calendar of
+  the layers the installed modules broadcast (``_mtbg_calendar_feeds``), switched on and off in a side bar, as a
+  calendar, a timeline or a list, with panels above it (``mtbg_tours.calendar_panels``); the layers' settings.
 * The donut (``@mtbg_backend_ui/donut/donut``): a hollow round chart with its legend, in the admin look's tones.
 * The settings page (the lists' and boards' cog): the card, the boards, the modules' own tabs, Import / Export.
 * Dark mode for the whole admin (the user menu's switch).
@@ -35,6 +38,7 @@ Who may change boards, cards, settings pages and texts: administrators (a suite 
     'data': [
         'security/ir.model.access.csv',
         'views/expense_views.xml',
+        'views/calendar_views.xml',
     ],
     'assets': {
         'web.assets_backend': [
@@ -58,6 +62,10 @@ Who may change boards, cards, settings pages and texts: administrators (a suite 
             'mtbg_backend_ui/static/src/board_badge/*',
             'mtbg_backend_ui/static/src/board_statusbar/*',
             'mtbg_backend_ui/static/src/data_transfer/*',
+            # the operations calendar and its panels (from Tours Core, 0.5.0): after the view modes
+            # and the calendar zoom, which patch Odoo's calendar its classes extend (as when Core loaded them)
+            'mtbg_backend_ui/static/src/calendar_panels/*',
+            'mtbg_backend_ui/static/src/operations_calendar/*',
             # the one expense form (from Tours Core 0.9.3): any module's expenses, the Staff App's and the shop's
             'mtbg_backend_ui/static/src/expense_form/*',
             # the admin on a phone: finger-sized fields, buttons and dialogs (below 768px; not in the Staff App)

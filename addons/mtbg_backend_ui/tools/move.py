@@ -31,6 +31,17 @@ BACKEND_UI_MOVE = {
 # Core's version that hands these over (and no longer has them)
 CORE_SINCE = (0, 7, 0)
 
+# 0.5.0 (owner, 2026-12-15: another site's calendar like the tours one): the operations calendar from Tours Core
+# 0.11.0: its layers (a table with their settings and two many2many tables: who sees them, who switched them), the
+# calendar and its entries' model. Core keeps its access rights, menus, action and views.
+CALENDAR_MOVE = {
+    'models': ('mtbg.calendar.layer', 'mtbg.calendar', 'mtbg.calendar.entry'),
+    'sql_like': ('mtbg\\_calendar\\_layer\\_%',),
+}
+# Core's versions without the record sections (0.10.0) and the operations calendar (0.11.0): an older Core beside this
+# module would define them twice (and register their screens twice)
+CORE_SINCE_CALENDAR = (0, 11, 0)
+
 
 def _module_id(cr, name):
     cr.execute("SELECT id, state FROM ir_module_module WHERE name = %s", [name])
@@ -90,6 +101,19 @@ def module_version_on_disk(name):
         return None
     parts = [int(p) for p in manifest.get('version', '0').split('.') if p.isdigit()]
     return tuple(parts[2:5]) if len(parts) >= 5 else tuple(parts[:3])
+
+
+def check_core_hands_over_calendar(cr):
+    """Refuse this module (0.5.0) beside an installed Tours Core whose folder is older than 0.11.0 (it still has the
+    record sections and the operations calendar itself): the update stops before anything changes."""
+    _id, state = _module_id(cr, OLD)
+    if state not in ('installed', 'to upgrade', 'to install'):
+        return
+    version = module_version_on_disk(OLD)
+    if version is not None and version < CORE_SINCE_CALENDAR:
+        raise RuntimeError(
+            "The admin look (mtbg_backend_ui 0.5.0) has the record sections and the operations calendar of Tours Core "
+            "0.11.0, but this server has Tours Core %s: update Tours Core in the same update." % '.'.join(map(str, version)))
 
 
 def check_core_hands_over(cr):

@@ -1,0 +1,244 @@
+// The operations calendar: the layers on the left (the lists' side bar look), the calendar or the list beside them
+.o_mtbg_ops_calendar {
+    .o_calendar_wrapper { position: relative; }
+    // its controls are in the control panel (one line with the search): no header row
+    > .o_calendar_header { display: none !important; }
+    // Month: a day is never shorter than before (4 events and "+N more"); a taller screen shows more (owner 2026-11-09)
+    .fc-dayGridMonth-view .fc-daygrid-day-frame { min-height: 11rem; }
+
+    .o_mtbg_ops_layers_wrap {
+        position: relative;
+        display: flex;
+        flex: none;
+        height: 100%;
+
+        .o_mtbg_ops_layers { border-right: 1px solid var(--bs-border-color, #dee2e6); }
+        .o_mtbg_ops_layers_toggle {
+            position: absolute;
+            top: .35rem;
+            right: .35rem;
+            z-index: 2;
+            padding: .1rem .4rem;
+        }
+        &.is-folded {
+            flex-basis: 2.4rem;
+            border-right: 1px solid var(--bs-border-color, #dee2e6);
+            .o_mtbg_ops_layers_toggle { right: auto; left: .3rem; }
+        }
+        // on a phone: the layers over the calendar
+        &.is-small {
+            position: absolute;
+            inset: 0 auto 0 0;
+            z-index: 5;
+            &.is-folded { position: absolute; height: auto; border: 0; }
+            .o_mtbg_ops_layers { box-shadow: 0 0 1rem rgba(0, 0, 0, .2); }
+        }
+    }
+
+    .o_mtbg_ops_layers {
+        padding-top: .5rem;
+        .o_mtbg_sb_all { padding-right: 2.2rem; }
+        .o_mtbg_ops_all a { font-size: .8rem; color: var(--bs-link-color); }
+        .o_mtbg_ops_group { font-weight: 600; cursor: pointer; }
+        .o_mtbg_ops_layer {
+            padding-left: 1.6rem;
+            cursor: pointer;
+            &.is-off { color: var(--bs-secondary-color, #6c757d); }
+            // the tick box in the layer's colour (its entries' colour on the calendar)
+            .o_mtbg_ops_check {
+                border-color: var(--mtbg-layer);
+                &:checked { background-color: var(--mtbg-layer); border-color: var(--mtbg-layer); }
+                &:focus { box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--mtbg-layer) 30%, transparent); }
+            }
+            .o_mtbg_ops_only { display: none; font-size: .75rem; color: var(--bs-link-color); }
+            &:hover .o_mtbg_ops_only { display: inline; }
+        }
+    }
+
+    .o_mtbg_ops_list {
+        height: 100%;
+        padding: .5rem 1rem 2rem;
+
+        .o_mtbg_ops_day + .o_mtbg_ops_day { margin-top: 1rem; }
+        .o_mtbg_ops_day_head {
+            position: sticky;
+            top: -.5rem;
+            z-index: 1;
+            margin: 0;
+            padding: .4rem 0;
+            background: var(--bs-body-bg, #fff);
+            font-weight: 600;
+        }
+        .o_mtbg_ops_row { cursor: pointer; }
+        .o_mtbg_ops_layer_cell {
+            width: 12rem;
+            white-space: nowrap;
+            .o_mtbg_sb_dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; }
+        }
+        .o_mtbg_ops_title { font-weight: 500; }
+        .o_mtbg_ops_span { width: 14rem; white-space: nowrap; }
+    }
+}
+
+// the calendar's controls in the control panel, on the search's line
+.o_control_panel {
+    .o_mtbg_ops_cp_dates {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        h5 { margin: 0; padding-left: .25rem; }
+        .o_current_week { display: none; }
+    }
+    .o_mtbg_ops_cp_tools {
+        .o_mtbg_ops_views { order: 0; margin: 0 !important; }
+        .o_sidebar_toggler { border: 0 !important; padding: 0 !important; }
+    }
+}
+
+// the timeline: days as columns, a row per resource, bars across their days
+.o_mtbg_tl {
+    --mtbg-tl-label: 15rem;
+    --mtbg-tl-util: 4rem;
+    --mtbg-tl-lane: 1.75rem;
+    --mtbg-tl-day: 8.5rem;
+    height: 100%;
+    overflow: auto;
+    font-size: .85rem;
+
+    .o_mtbg_tl_grid {
+        display: grid;
+        // days wide enough to read a bar: a week fits, a month scrolls sideways (the names stay on the left)
+        // the same width in every row (never sized by a bar's text): the columns line up
+        grid-template-columns: var(--mtbg-tl-label) repeat(var(--mtbg-tl-days), minmax(var(--mtbg-tl-day), 1fr)) var(--mtbg-tl-util);
+        width: calc(var(--mtbg-tl-label) + var(--mtbg-tl-util) + var(--mtbg-tl-days) * var(--mtbg-tl-day));
+        min-width: 100%;
+    }
+    .o_mtbg_tl_label {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: .2rem;
+        padding: 0 .6rem;
+        background: var(--bs-body-bg, #fff);
+        border-right: 1px solid var(--bs-border-color, #dee2e6);
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+    .o_mtbg_tl_util {
+        grid-column: -2;
+        grid-row: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 .6rem;
+        color: var(--bs-secondary-color, #6c757d);
+        font-variant-numeric: tabular-nums;
+        border-left: 1px solid var(--bs-border-color, #dee2e6);
+    }
+    .is-weekend { background: var(--bs-tertiary-bg, #f8f9fa); }
+    .is-today { background: var(--bs-primary-bg-subtle, #e9e2e7); }
+
+    .o_mtbg_tl_head {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: var(--bs-body-bg, #fff);
+        border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+        .o_mtbg_tl_day {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: .3rem 0;
+            line-height: 1.15;
+            .o_mtbg_tl_dname { font-size: .7rem; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); }
+            .o_mtbg_tl_dnum { font-weight: 600; white-space: nowrap; }
+        }
+        .o_mtbg_tl_day.is-today .o_mtbg_tl_dnum { color: var(--bs-primary, #714b67); }
+    }
+
+    .o_mtbg_tl_layer {
+        cursor: pointer;
+        border-top: 2px solid var(--mtbg-layer);
+        background: color-mix(in srgb, var(--mtbg-layer) 8%, transparent);
+        .o_mtbg_tl_label { font-weight: 600; background: inherit; }
+        .o_mtbg_tl_label .fa:nth-child(2) { color: var(--mtbg-layer); }
+        .o_mtbg_tl_count {
+            text-align: center;
+            padding: .25rem 0;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: var(--mtbg-layer);
+        }
+        .o_mtbg_tl_util { font-weight: 600; }
+    }
+
+    .o_mtbg_tl_row {
+        border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, .08));
+        padding: 2px 0;
+        &.is-empty { min-height: 2rem; }
+        &.has-overlap .o_mtbg_tl_label { color: var(--bs-danger, #dc3545); font-weight: 600; }
+        .o_mtbg_tl_cell { grid-row: 1 / -1; border-left: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, .05)); }
+    }
+
+    .o_mtbg_tl_bar {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        margin: 2px 3px;
+        padding: 0 .45rem;
+        border: 0;
+        border-radius: .35rem;
+        background: var(--mtbg-layer);
+        color: #fff;
+        font-size: .8rem;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        cursor: pointer;
+        &:hover { filter: brightness(1.1); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+        &.is-cut-start { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+        &.is-cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+        &.is-hatched {
+            background: repeating-linear-gradient(135deg, var(--mtbg-layer) 0 6px,
+                color-mix(in srgb, var(--mtbg-layer) 80%, #000) 6px 12px);
+        }
+        .o_mtbg_tl_bar_title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+        .o_mtbg_tl_bar_detail { margin-left: .5rem; opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+    }
+}
+
+// the calendar's entries as the timeline's bars: same height, the layer's colour, white bold title with its icon
+.o_mtbg_ops_calendar .o_calendar_renderer .fc-event.o_mtbg_cal_bar {
+    min-height: 1.6rem;
+    margin-bottom: 2px;
+    border: 0 !important;
+    border-radius: .35rem;
+    background: var(--mtbg-layer) !important;
+    color: #fff !important;
+    font-size: .8rem;
+    font-weight: 600;
+    &::after, .fc-bg { display: none; }  // no faded past entries, no tint overlay
+    .fc-event-main {
+        display: flex;
+        align-items: center;
+        min-height: 1.6rem;
+        padding: 0 .45rem;
+        color: #fff !important;
+    }
+    .o_event_title { color: #fff !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover { filter: brightness(1.1); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+}
+
+// a blackout: red, hatched (as on the Pricing page), whatever its colour
+.o_mtbg_ops_calendar .o_calendar_renderer .fc-event.o_mtbg_cal_bar.o_mtbg_cal_blackouts {
+    background: repeating-linear-gradient(135deg, var(--mtbg-layer, #c62828) 0 6px,
+        color-mix(in srgb, var(--mtbg-layer, #c62828) 80%, #000) 6px 12px) !important;
+    border-color: #8e1b1b !important;
+    color: #fff !important;
+    .fc-event-main, .o_event_title, .fc-event-title { color: #fff !important; }
+}

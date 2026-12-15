@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- the operations calendar: Calendar / List in its header, the layers on the left, the calendar or the list -->
+    <t t-name="mtbg_tours_core.OperationsCalendarController" t-inherit="mtbg_tours_core.PanelCalendarController" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_calendar_container')]" position="attributes">
+            <attribute name="class" add="o_mtbg_ops_calendar" separator=" "/>
+            <attribute name="t-att-data-mtbg-view">opsState.view</attribute>
+        </xpath>
+        <!-- the timeline has no date picker pane (nor its toggle) -->
+        <xpath expr="//div[hasclass('o_sidebar_toggler')]" position="attributes">
+            <attribute name="t-if">hasSideBar and !ui.isSmall and opsState.view !== 'timeline'</attribute>
+        </xpath>
+        <xpath expr="//CalendarSidePanel" position="attributes">
+            <attribute name="t-if">hasSideBar and showSideBar and opsState.view !== 'timeline'</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_calendar_header')]" position="inside">
+            <div class="btn-group o_mtbg_ops_views d-print-none order-4 ms-lg-auto" role="group" aria-label="View">
+                <button type="button" class="btn btn-secondary" t-att-class="{'active': opsState.view === 'calendar'}"
+                        title="Calendar" aria-label="Calendar" t-on-click="() => this.setView('calendar')">
+                    <i class="fa fa-calendar"/><span class="d-none d-xl-inline ms-1">Calendar</span></button>
+                <button type="button" class="btn btn-secondary" t-att-class="{'active': opsState.view === 'timeline'}"
+                        title="Timeline" aria-label="Timeline" t-on-click="() => this.setView('timeline')">
+                    <i class="fa fa-align-left"/><span class="d-none d-xl-inline ms-1">Timeline</span></button>
+                <button type="button" class="btn btn-secondary" t-att-class="{'active': opsState.view === 'list'}"
+                        title="List" aria-label="List" t-on-click="() => this.setView('list')">
+                    <i class="fa fa-list-ul"/><span class="d-none d-xl-inline ms-1">List</span></button>
+            </div>
+        </xpath>
+        <!-- one line: the calendar's controls in the control panel (dates beside the title, views and toggles on the
+             right of the search), no header row of its own -->
+        <xpath expr="//t[@t-set-slot='control-panel-additional-actions']" position="inside">
+            <div class="o_mtbg_ops_cp_dates d-flex align-items-center gap-1 ms-2 d-print-none"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_mtbg_ops_cp_dates')]" position="inside">
+            <xpath expr="//div[hasclass('o_calendar_navigation_buttons')]" position="move"/>
+            <xpath expr="//ViewScaleSelector" position="move"/>
+            <xpath expr="//button[hasclass('o_calendar_button_today')]" position="move"/>
+            <xpath expr="//div[hasclass('o_calendar_header')]/h5" position="move"/>
+        </xpath>
+        <xpath expr="//t[@t-set-slot='control-panel-navigation-additional']" position="inside">
+            <div class="o_mtbg_ops_cp_tools d-flex align-items-center gap-1 d-print-none"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_mtbg_ops_cp_tools')]" position="inside">
+            <xpath expr="//div[hasclass('o_mtbg_ops_views')]" position="move"/>
+            <xpath expr="//button[hasclass('o_mtbg_panels_show')]" position="move"/>
+            <xpath expr="//div[hasclass('o_sidebar_toggler')]" position="move"/>
+        </xpath>
+        <xpath expr="//t[@t-component='props.Renderer']" position="replace">
+            <div class="o_mtbg_ops_layers_wrap d-print-none" t-att-class="{'is-folded': !showLayers, 'is-small': env.isSmall}">
+                <button type="button" class="btn btn-light o_mtbg_ops_layers_toggle"
+                        t-att-title="showLayers ? 'Hide the layers' : 'Show the layers'" t-on-click="toggleLayers">
+                    <i t-attf-class="fa {{showLayers ? 'fa-angle-double-left' : 'fa-th-list'}}"/>
+                </button>
+                <OperationsLayers t-if="showLayers" model="model"/>
+            </div>
+            <t t-if="opsState.view === 'timeline'">
+                <OperationsTimeline model="model" openEntry.bind="openEntry"/>
+            </t>
+            <t t-elif="opsState.view === 'list'">
+                <OperationsList model="model" openEntry.bind="openEntry"/>
+            </t>
+            <t t-elif="showCalendar" t-component="props.Renderer" t-props="rendererProps"/>
+        </xpath>
+    </t>
+
+    <t t-name="mtbg_tours_core.OperationsLayers">
+        <nav class="o_mtbg_sb o_mtbg_ops_layers" aria-label="Layers">
+            <div class="o_mtbg_sb_head o_mtbg_sb_all">
+                <span class="flex-grow-1 text-truncate"><i class="fa fa-clone fa-fw me-1"/>Layers</span>
+                <span class="badge rounded-pill text-bg-light" t-esc="onCount"/>
+            </div>
+            <input type="search" class="form-control form-control-sm mb-2" placeholder="Find a layer…"
+                   t-model="state.search" aria-label="Find a layer"/>
+            <div class="o_mtbg_ops_all d-flex gap-2 mb-1 px-1">
+                <a href="#" t-on-click.prevent="() => this.setAll(true)">All on</a>
+                <a href="#" t-on-click.prevent="() => this.setAll(false)">All off</a>
+            </div>
+            <div t-foreach="groups" t-as="group" t-key="group.key" class="o_mtbg_sb_group">
+                <div class="o_mtbg_sb_head">
+                    <button type="button" class="btn btn-link o_mtbg_sb_caret" t-att-aria-expanded="state.folded[group.key] ? 'false' : 'true'"
+                            t-att-title="state.folded[group.key] ? 'Unfold' : 'Fold'" t-on-click.prevent="() => this.fold(group)">
+                        <i t-attf-class="fa fa-fw {{state.folded[group.key] ? 'fa-caret-right' : 'fa-caret-down'}}"/>
+                    </button>
+                    <label class="flex-grow-1 d-flex align-items-center gap-2 mb-0 o_mtbg_ops_group">
+                        <input type="checkbox" class="form-check-input mt-0" t-att-checked="groupState(group) === 'on'"
+                               t-att-indeterminate="groupState(group) === 'some'" t-on-change="() => this.toggleGroup(group)"/>
+                        <span class="text-truncate" t-esc="group.label"/>
+                    </label>
+                </div>
+                <ul t-if="!state.folded[group.key]" class="list-unstyled mb-0">
+                    <li t-foreach="group.layers" t-as="layer" t-key="layer.code">
+                        <label class="o_mtbg_sb_item o_mtbg_ops_layer mb-0" t-att-class="{'is-off': !layer.on}" t-att-title="layer.name">
+                            <input type="checkbox" class="form-check-input mt-0 o_mtbg_ops_check" t-att-checked="layer.on"
+                                   t-attf-style="--mtbg-layer: {{layer.color}};" t-on-change="() => this.toggleLayer(layer)"/>
+                            <span class="flex-grow-1 o_mtbg_sb_label" t-esc="layer.name"/>
+                            <a href="#" class="o_mtbg_ops_only" title="Show this layer only"
+                               t-on-click.prevent.stop="() => this.only(layer)">only</a>
+                            <span t-if="layer.count !== false" class="o_mtbg_sb_count" t-esc="layer.count"/>
+                        </label>
+                    </li>
+                </ul>
+            </div>
+            <p t-if="!groups.length" class="text-muted small px-1 mt-2">No layer found.</p>
+        </nav>
+    </t>
+
+    <t t-name="mtbg_tours_core.OperationsTimeline">
+        <t t-set="tlDays" t-value="days"/>
+        <div class="o_mtbg_tl flex-grow-1 overflow-auto" t-att-style="gridStyle(tlDays.length)">
+            <div class="o_mtbg_tl_grid o_mtbg_tl_head">
+                <div class="o_mtbg_tl_label"/>
+                <div t-foreach="tlDays" t-as="day" t-key="day.key" class="o_mtbg_tl_day"
+                     t-att-class="{'is-today': day.isToday, 'is-weekend': day.isWeekend}">
+                    <span class="o_mtbg_tl_dname"><t t-esc="day.name"/></span>
+                    <span class="o_mtbg_tl_dnum"><t t-if="day.isFirst or day_first" t-esc="day.month + ' '"/><t t-esc="day.number"/></span>
+                </div>
+                <div class="o_mtbg_tl_util" title="Days busy">Busy</div>
+            </div>
+            <t t-set="tlSections" t-value="sections"/>
+            <div t-if="!tlSections.length" class="text-muted p-4">Switch a layer on to see it here.</div>
+            <section t-foreach="tlSections" t-as="section" t-key="section.layer.code" class="o_mtbg_tl_section">
+                <div class="o_mtbg_tl_grid o_mtbg_tl_layer" t-att-style="'--mtbg-layer: ' + section.layer.color" t-on-click="() => this.fold(section)">
+                    <div class="o_mtbg_tl_label">
+                        <i t-attf-class="fa fa-fw {{state.folded[section.layer.code] ? 'fa-caret-right' : 'fa-caret-down'}}"/>
+                        <i t-attf-class="fa fa-fw {{section.layer.icon}}"/>
+                        <span t-esc="section.layer.name"/>
+                    </div>
+                    <div t-foreach="tlDays" t-as="day" t-key="day.key" class="o_mtbg_tl_count"
+                         t-att-class="{'is-today': day.isToday, 'is-weekend': day.isWeekend}">
+                        <t t-if="section.perDay[day_index]" t-esc="section.perDay[day_index]"/>
+                    </div>
+                    <div class="o_mtbg_tl_util" t-esc="section.count"/>
+                </div>
+                <t t-if="!state.folded[section.layer.code]">
+                    <div t-if="!section.rows.length" class="o_mtbg_tl_grid o_mtbg_tl_row is-empty">
+                        <div class="o_mtbg_tl_label text-muted">Nothing on these days</div>
+                    </div>
+                    <div t-foreach="section.rows" t-as="row" t-key="row.key" class="o_mtbg_tl_grid o_mtbg_tl_row"
+                         t-att-class="{'has-overlap': row.overlap}" t-attf-style="grid-template-rows: repeat({{row.lanes}}, var(--mtbg-tl-lane));">
+                        <div class="o_mtbg_tl_label" t-att-title="row.overlap ? 'Booked twice on the same day' : row.label">
+                            <i t-if="row.overlap" class="fa fa-exclamation-triangle me-1"/>
+                            <t t-esc="row.label"/>
+                        </div>
+                        <div t-foreach="tlDays" t-as="day" t-key="day.key" class="o_mtbg_tl_cell"
+                             t-att-class="{'is-today': day.isToday, 'is-weekend': day.isWeekend}"
+                             t-attf-style="grid-column: {{day_index + 2}};"/>
+                        <button t-foreach="row.bars" t-as="bar" t-key="bar.record.id" type="button" class="o_mtbg_tl_bar"
+                                t-att-class="{'is-cut-start': bar.cutStart, 'is-cut-end': bar.cutEnd, 'is-hatched': bar.record.isHatched}"
+                                t-att-style="barStyle(bar, row)" t-att-title="bar.record.rawRecord.title + (bar.record.rawRecord.detail ? ' · ' + bar.record.rawRecord.detail : '')"
+                                t-on-click="() => props.openEntry(bar.record)">
+                            <i t-if="bar.record.rawRecord.icon" t-attf-class="fa {{bar.record.rawRecord.icon}} me-1"/>
+                            <!-- the row names the person or the unit: the bar says what for (its detail) -->
+                            <t t-if="row.label and bar.record.rawRecord.detail">
+                                <span class="o_mtbg_tl_bar_title" t-esc="bar.record.rawRecord.detail"/>
+                            </t>
+                            <t t-else="">
+                                <span class="o_mtbg_tl_bar_title" t-esc="bar.record.rawRecord.title"/>
+                                <span t-if="bar.record.rawRecord.detail" class="o_mtbg_tl_bar_detail" t-esc="bar.record.rawRecord.detail"/>
+                            </t>
+                        </button>
+                        <div class="o_mtbg_tl_util" t-att-title="row.busy + ' of ' + tlDays.length + ' days'">
+                            <t t-if="row.label"><t t-esc="row.percent"/>%</t>
+                        </div>
+                    </div>
+                </t>
+            </section>
+        </div>
+    </t>
+
+    <t t-name="mtbg_tours_core.OperationsList">
+        <div class="o_mtbg_ops_list flex-grow-1 overflow-auto">
+            <div t-if="!days.length" class="o_mtbg_ops_list_empty text-muted p-4">
+                Nothing on these days in the layers shown.
+            </div>
+            <section t-foreach="days" t-as="day" t-key="day.key" class="o_mtbg_ops_day">
+                <h6 class="o_mtbg_ops_day_head" t-esc="day.label"/>
+                <table class="table table-sm table-hover mb-0">
+                    <tbody>
+                        <tr t-foreach="day.entries" t-as="entry" t-key="entry.record.id" class="o_mtbg_ops_row"
+                            t-on-click="() => props.openEntry(entry.record)">
+                            <td class="o_mtbg_ops_layer_cell">
+                                <span class="o_mtbg_sb_dot" t-attf-style="background: {{entry.record.rawRecord.color}};"/>
+                                <span t-esc="entry.record.rawRecord.layer"/>
+                            </td>
+                            <td class="o_mtbg_ops_title">
+                                <i t-if="entry.record.rawRecord.icon" t-attf-class="fa {{entry.record.rawRecord.icon}} fa-fw me-1 text-muted"/>
+                                <t t-esc="entry.record.rawRecord.title"/>
+                            </td>
+                            <td class="o_mtbg_ops_detail text-muted" t-esc="entry.record.rawRecord.detail"/>
+                            <td class="o_mtbg_ops_span text-muted text-end" t-esc="entry.span"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </t>
+</templates>

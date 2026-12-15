@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The operations calendar (from Tours Core, 0.5.0): the layers the installed modules broadcast (calendar feeds,
+         models/calendar.py), on the left; a calendar, a timeline or a list; the panels above it. A suite's menu opens
+         its own action (Tours Core keeps its own views and action); these are for any other site -->
+    <record id="view_calendar_entry_calendar" model="ir.ui.view">
+        <field name="name">mtbg.calendar.entry.calendar.admin</field>
+        <field name="model">mtbg.calendar.entry</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <calendar string="Calendar" js_class="mtbg_operations_calendar" date_start="start" date_stop="stop"
+                      all_day="all_day" color="color" mode="month" quick_create="0" create="0" delete="0">
+                <field name="layer"/>
+                <field name="detail"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_calendar_entry_search" model="ir.ui.view">
+        <field name="name">mtbg.calendar.entry.search.admin</field>
+        <field name="model">mtbg.calendar.entry</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Entry" filter_domain="[('name', 'ilike', self)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_operations_calendar" model="ir.actions.act_window">
+        <field name="name">Calendar</field>
+        <field name="res_model">mtbg.calendar.entry</field>
+        <field name="view_mode">calendar</field>
+        <field name="view_id" ref="view_calendar_entry_calendar"/>
+        <field name="search_view_id" ref="view_calendar_entry_search"/>
+    </record>
+
+    <!-- the layers' settings: name, colour, order, on by default, who sees them -->
+    <record id="view_calendar_layer_list" model="ir.ui.view">
+        <field name="name">mtbg.calendar.layer.list.admin</field>
+        <field name="model">mtbg.calendar.layer</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" create="0" delete="0">
+                <field name="sequence" widget="handle"/>
+                <field name="group"/>
+                <field name="name"/>
+                <field name="color" widget="color"/>
+                <field name="icon"/>
+                <field name="shown_default"/>
+                <field name="user_ids" widget="many2many_tags" optional="show"/>
+                <field name="model" optional="hide"/>
+                <field name="code" optional="hide"/>
+                <field name="ready" optional="hide"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_calendar_layers" model="ir.actions.act_window">
+        <field name="name">Calendar Layers</field>
+        <field name="res_model">mtbg.calendar.layer</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_calendar_layer_list"/>
+        <field name="context">{'active_test': False}</field>
+        <field name="help" type="html"><p>Each installed module adds its layers to the calendar the first time it
+            opens.</p></field>
+    </record>
+</odoo>

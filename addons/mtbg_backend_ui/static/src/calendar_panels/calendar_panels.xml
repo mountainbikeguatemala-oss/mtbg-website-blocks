@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- the panels, then the control panel (the search, the calendar's dates) -->
+    <t t-name="mtbg_tours_core.PanelControlPanel">
+        <t t-slot="mtbg-calendar-panels"/>
+        <t t-call="web.ControlPanel"/>
+    </t>
+
+    <!-- the calendar with its panels at the top of the page -->
+    <t t-name="mtbg_tours_core.PanelCalendarController" t-inherit="web.CalendarController" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_calendar_container')]" position="attributes">
+            <attribute name="class" add="o_mtbg_panel_calendar" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_calendar_header')]" position="inside">
+            <button t-if="panels.length and !panelState.shown" type="button" class="btn btn-light o_mtbg_panels_show d-print-none"
+                    title="Show the panels above the calendar" t-on-click="togglePanels">
+                <i class="fa fa-bell-o"/></button>
+        </xpath>
+        <xpath expr="//Layout" position="inside">
+            <t t-set-slot="mtbg-calendar-panels">
+                <div t-if="panels.length and panelState.shown" class="o_mtbg_calendar_panels d-print-none">
+                    <t t-foreach="panels" t-as="panel" t-key="panel.key">
+                        <t t-component="panel.Component" onHide.bind="togglePanels"/>
+                    </t>
+                </div>
+            </t>
+        </xpath>
+    </t>
+</templates>

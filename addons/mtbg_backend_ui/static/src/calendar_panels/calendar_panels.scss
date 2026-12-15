@@ -1,0 +1,9 @@
+// Panels above a calendar's control panel (e.g. the Alert Feed's bar)
+.o_mtbg_calendar_panels {
+    flex: 0 0 auto;
+    background: var(--body-bg, #fff);
+}
+
+.o_calendar_container.o_mtbg_panel_calendar {
+    .o_mtbg_panels_show { order: 10; }
+}

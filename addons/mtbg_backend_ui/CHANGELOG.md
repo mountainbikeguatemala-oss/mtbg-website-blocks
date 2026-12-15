@@ -2,6 +2,14 @@
 
 Every version of this module, newest first. Tags: `git tag -l 'mtbg_backend_ui-*'`.
 
+## 19.0.0.5.0 (2026-12-15)
+
+- **The operations calendar is here** (owner, 2026-12-15: another site's calendar "like the tours calendar"): the models `mtbg.calendar.layer` (its table, its two many2many tables and its settings, with their ids: moved by the pre-init hook and the 0.5.0 pre-migrate, `tools/move.py` `CALENDAR_MOVE`), `mtbg.calendar` and `mtbg.calendar.entry`, the feeds protocol (`_mtbg_calendar_feeds`, `_mtbg_calendar_open` on every model), the view types `mtbg_operations_calendar` and `mtbg_panel_calendar`, the panels' registry `mtbg_tours.calendar_panels`, their templates (same names: `mtbg_tours_core.OperationsCalendarController`, ...) and styles moved from Tours Core, unchanged. Its Spanish came along.
+- **The layers' groups are a suite's**: `mtbg.calendar.layer._mtbg_calendar_groups()` ([(code, label)], their order; empty here; Tours Core gives Tours, Bookings, Staffing...). A group not listed comes after them, its code as its label.
+- Its own views and actions for any site: `view_calendar_entry_calendar` / `_search`, `action_operations_calendar` (no menu: a suite's menu opens its own action), `view_calendar_layer_list`, `action_calendar_layers`; access: users read the entries, settings people edit the layers.
+- Ship with Tours Core 19.0.0.11.0 (one Update all): this module refuses to update beside an older Core (both would define the calendar).
+- Tests: `TestCalendar` (the server contract, a sample feed), `TestCalendarScreen` (the layers bar, List, Timeline in a browser).
+
 ## 19.0.0.4.0 (2026-12-15)
 
 - **Record sections are here** (owner, 2026-12-15: another site's work order page "like the booking page", the formatting reused): the mixin `mtbg.sections.mixin` (`_mtbg_record_sections`, `mtbg_record_sections`, `mtbg_section_call`, the `_mtbg_section_money / _date / _choice` helpers), the widget `mtbg_record_sections` (template `mtbg_backend_ui.RecordSections`) and its styles moved from Tours Core, unchanged. A suite filters sections with the new hook `_mtbg_sections_shown(sections)` (Tours Core 19.0.0.10.0 keeps its audiences there). Its Spanish came along.

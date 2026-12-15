@@ -1409,3 +1409,180 @@ msgstr "Esta acción no está disponible aquí."
 #: code:addons/mtbg_backend_ui/models/record_sections.py:0
 msgid "This record is gone."
 msgstr "Este registro ya no existe."
+
+
+#. module: mtbg_backend_ui
+msgid "All Day"
+msgstr "Todo el día"
+
+#. module: mtbg_backend_ui
+msgid "All off"
+msgstr "Desactivar todas"
+
+#. module: mtbg_backend_ui
+msgid "All on"
+msgstr "Activar todas"
+
+#. module: mtbg_backend_ui
+msgid "Busy"
+msgstr "Ocupado"
+
+#. module: mtbg_backend_ui
+msgid "Calendar"
+msgstr "Calendario"
+
+#. module: mtbg_backend_ui
+msgid "Calendar Layers"
+msgstr "Capas del calendario"
+
+#. module: mtbg_backend_ui
+msgid "Code"
+msgstr "Código"
+
+#. module: mtbg_backend_ui
+msgid "Colour of its entries (hex, e.g. #2e7d32)"
+msgstr "Color de sus entradas (hex, p. ej. #2e7d32)"
+
+#. module: mtbg_backend_ui
+msgid "Days busy"
+msgstr "Días ocupados"
+
+#. module: mtbg_backend_ui
+msgid "Detail"
+msgstr "Detalle"
+
+#. module: mtbg_backend_ui
+msgid "Each layer has its own code."
+msgstr "Cada capa tiene su propio código."
+
+#. module: mtbg_backend_ui
+msgid "Find a layer"
+msgstr "Buscar una capa"
+
+#. module: mtbg_backend_ui
+msgid "Find a layer…"
+msgstr "Buscar una capa…"
+
+#. module: mtbg_backend_ui
+msgid "Group"
+msgstr "Grupo"
+
+#. module: mtbg_backend_ui
+msgid "Group Sequence"
+msgstr "Secuencia del grupo"
+
+#. module: mtbg_backend_ui
+msgid "Icon"
+msgstr "Icono"
+
+#. module: mtbg_backend_ui
+msgid "Its extension is installed"
+msgstr "Su extensión está instalada"
+
+#. module: mtbg_backend_ui
+msgid "Layer"
+msgstr "Capa"
+
+#. module: mtbg_backend_ui
+msgid "Layers"
+msgstr "Capas"
+
+#. module: mtbg_backend_ui
+msgid "No layer found."
+msgstr "No se encontró ninguna capa."
+
+#. module: mtbg_backend_ui
+msgid "Nothing on these days"
+msgstr "Nada en estos días"
+
+#. module: mtbg_backend_ui
+msgid "Nothing on these days in the layers shown."
+msgstr "Nada en estos días en las capas mostradas."
+
+#. module: mtbg_backend_ui
+msgid "On by Default"
+msgstr "Activo por defecto"
+
+#. module: mtbg_backend_ui
+msgid "Only these people see it (nobody chosen: everyone)"
+msgstr "Solo estas personas lo ven (nadie elegido: todos)"
+
+#. module: mtbg_backend_ui
+msgid "Operations calendar"
+msgstr "Calendario de operaciones"
+
+#. module: mtbg_backend_ui
+msgid "Operations calendar entry"
+msgstr "Entrada del calendario de operaciones"
+
+#. module: mtbg_backend_ui
+msgid "Operations calendar layer"
+msgstr "Capa del calendario de operaciones"
+
+#. module: mtbg_backend_ui
+msgid "People who switched it the other way round from its default"
+msgstr "Personas que lo cambiaron al revés de su valor predeterminado"
+
+#. module: mtbg_backend_ui
+msgid "Ready"
+msgstr "Listo"
+
+#. module: mtbg_backend_ui
+msgid "Show the panels above the calendar"
+msgstr "Mostrar los paneles sobre el calendario"
+
+#. module: mtbg_backend_ui
+msgid "Show this layer only"
+msgstr "Mostrar solo esta capa"
+
+#. module: mtbg_backend_ui
+msgid "Shown To"
+msgstr "Visible para"
+
+#. module: mtbg_backend_ui
+msgid "Shown to everyone until they switch it off"
+msgstr "Se muestra a todos hasta que lo desactiven"
+
+#. module: mtbg_backend_ui
+msgid "Start"
+msgstr "Inicio"
+
+#. module: mtbg_backend_ui
+msgid "Stop"
+msgstr "Fin"
+
+#. module: mtbg_backend_ui
+msgid "Switch a layer on to see it here."
+msgstr "Activa una capa para verla aquí."
+
+#. module: mtbg_backend_ui
+msgid "Switched off, nobody sees it"
+msgstr "Desactivado, nadie lo ve"
+
+#. module: mtbg_backend_ui
+msgid "The feed it shows (the extension's spec)"
+msgstr "El feed que muestra (la especificación de la extensión)"
+
+#. module: mtbg_backend_ui
+msgid "The model that broadcasts it"
+msgstr "El modelo que lo emite"
+
+#. module: mtbg_backend_ui
+msgid "This entry opens nothing."
+msgstr "Esta entrada no abre nada."
+
+#. module: mtbg_backend_ui
+msgid "Timeline"
+msgstr "Línea de tiempo"
+
+#. module: mtbg_backend_ui
+msgid "Toggled User"
+msgstr "Usuario que lo cambió"
+
+#. module: mtbg_backend_ui
+msgid "Where it sits in the calendar's Layers"
+msgstr "Dónde se ubica en las capas del calendario"
+
+#. module: mtbg_backend_ui
+msgid "only"
+msgstr "solo"
