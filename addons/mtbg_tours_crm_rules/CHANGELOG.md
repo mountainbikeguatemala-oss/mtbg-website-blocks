@@ -1,5 +1,14 @@
 # Changelog
 
+## 19.0.0.7.1 (2026-12-15)
+- A person created from a company's page (any company, whatever its contact type) is a **Vendor employee** who
+  works for that company (owner, 2026-12-15: "any contact created from a company page should automatically be a
+  vendor employee and be assigned to that company"). This replaces, on creation, "a company's people take its
+  contact type"; moving an existing person under a company still gives them the company's type.
+- **Works for** offers every company, not only Vendor ones (a vendor employee of a Lead company could not be saved).
+- A vendor employee moved to another company works for it; made a vendor employee while under a company: works for
+  it. The update fills Works for of vendor employees already under a company.
+
 ## 19.0.0.7.0 (2026-12-15)
 - **Merge duplicates automatically** (owner, 2026-12-15: "need option to deduplicate or auto deduplicate for contacts
   with same email or phone"; two contacts for one person, a vendor employee made by hand and one made by the email

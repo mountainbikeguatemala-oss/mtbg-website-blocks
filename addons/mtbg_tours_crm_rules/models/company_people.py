@@ -1,7 +1,9 @@
 """A company's people and vendor employees (0.6.4, owner 2026-12-10: vendors, vendor employees, company people and
 their cards are universal, not Tours'; moved here from Tours Communications 0.9.57 and Tours Core 0.9.24, same names).
 
-* A company's people take the company's contact type ("when creating an employee of the company, it should
+* 0.7.1 (owner, 2026-12-15): a person created from a company's page (any company) is a Vendor employee who works
+  for that company; 'Works for' offers every company; a vendor employee moved to another company works for it.
+* Before 0.7.1, on creation too: a company's people take the company's contact type ("when creating an employee of the company, it should
   automatically set their contact type to vendor, supplier, or whatever their overarching company contact type is"):
   set when a person is made under a company and when they are moved under one; changeable by hand after that.
 * A vendor employee ("vendor employees should have their own record type ... a dropdown picklist to select which
@@ -23,8 +25,8 @@ class ResPartnerCompanyPeople(models.Model):
         ondelete={VENDOR_EMPLOYEE: lambda partners: partners.write({'mtbg_contact_type': 'vendor'})})
     mtbg_works_for_id = fields.Many2one(
         'res.partner', string='Works for', index=True, ondelete='set null',
-        domain="[('is_company', '=', True), ('mtbg_contact_type', '=', 'vendor')]",
-        help="The vendor company a vendor employee works for (required for a vendor employee).")
+        domain="[('is_company', '=', True)]",
+        help="The company a vendor employee works for (any company; required for a vendor employee).")
 
     @api.constrains('mtbg_contact_type', 'mtbg_works_for_id')
     def _check_vendor_employee_company(self):
@@ -46,10 +48,13 @@ class ResPartnerCompanyPeople(models.Model):
                 if vals.get('mtbg_works_for_id') and not vals.get('parent_id'):
                     vals['parent_id'] = vals['mtbg_works_for_id']
                 continue  # keeps its own type: never the company's
-            if vals.get('parent_id') and not vals.get('mtbg_contact_type'):
+            if vals.get('parent_id') and not vals.get('mtbg_contact_type') and not vals.get('is_company'):
                 company = self.env['res.partner'].browse(vals['parent_id'])
-                if company.is_company and company.mtbg_contact_type:
-                    vals['mtbg_contact_type'] = company.mtbg_contact_type
+                if company.is_company:
+                    # 0.7.1 (owner, 2026-12-15: "any contact created from a company page should automatically be a
+                    # vendor employee and be assigned to that company")
+                    vals['mtbg_contact_type'] = VENDOR_EMPLOYEE
+                    vals['mtbg_works_for_id'] = company.id
         people = super().create(vals_list)
         people._mtbg_sync_works_for()
         return people
@@ -57,7 +62,19 @@ class ResPartnerCompanyPeople(models.Model):
     def write(self, vals):
         if vals.get('mtbg_contact_type') == VENDOR_EMPLOYEE:
             vals = dict(vals, is_company=False)  # a vendor employee is a person, always (owner, 2026-12-10)
+        if vals.get('mtbg_contact_type') == VENDOR_EMPLOYEE and not vals.get('mtbg_works_for_id'):
+            # 0.7.1: made a vendor employee while already under a company: that company is who they work for
+            for person in self.filtered(lambda p: not p.mtbg_works_for_id and p.parent_id.is_company):
+                super(ResPartnerCompanyPeople, person).write({'mtbg_works_for_id': person.parent_id.id})
         result = super().write(vals)
+        if vals.get('parent_id') and 'mtbg_works_for_id' not in vals:
+            # 0.7.1: a vendor employee moved to another company works for it
+            company = self.env['res.partner'].browse(vals['parent_id'])
+            if company.is_company:
+                movers = self.filtered(lambda p: p.mtbg_contact_type == VENDOR_EMPLOYEE
+                                       and p.mtbg_works_for_id != company)
+                if movers:
+                    super(ResPartnerCompanyPeople, movers).write({'mtbg_works_for_id': company.id})
         if 'mtbg_works_for_id' in vals or 'mtbg_contact_type' in vals:
             self._mtbg_sync_works_for()
         if 'parent_id' in vals and vals.get('parent_id'):
