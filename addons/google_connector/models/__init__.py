@@ -9,3 +9,5 @@ from . import pagespeed
 from . import broadcast
 from . import photos
 from . import search_console
+from . import calendar_sync
+from . import contacts

@@ -1,7 +1,13 @@
 """The Google connector's API (frozen: Tours and CFD modules build on it).
 
 * ``_google_app_specs()``: each app module extends it with its app: {code: {label, module, description,
-  read_scopes, write_scopes, needs_account, uses_maps_key, uses_server_key, settings_action, sequence}}.
+  read_scopes, write_scopes, optional_scopes, needs_account, uses_maps_key, uses_server_key, settings_action,
+  more_settings, sequence, uses}}. ``optional_scopes``: asked at sign-in with the writes, never required by
+  ``client()`` (e.g. creating a calendar). ``more_settings``: [(label, action xml id)], extra links on the card.
+* ``_google_native_specs()``: the apps the connector itself brings (Google Calendar, Google Contacts). A module
+  that declares the same code (``dict(super(), calendar={...})`` or ``setdefault``) keeps its keys; the native
+  keys it leaves out are added back and the scopes are merged (``_google_merged_specs()``), so either can be
+  installed.
 * ``app_on(code)``, ``writes_allowed(code)``.
 * ``client(code, write=False, account=None)``: a GoogleClient (token refresh, rate limits, retries); GoogleError
   when the app is off, writes are not allowed, or no Google account is connected.
@@ -13,6 +19,7 @@ Credentials (the OAuth client, the Maps key) are entered only in the setup wizar
 no one but administrators reads, and google_connector's neutralize clears them."""
 import hashlib
 import hmac
+import json
 import time
 from contextlib import contextmanager
 from urllib.parse import urlencode
@@ -43,13 +50,47 @@ class GoogleConnector(models.AbstractModel):
         return {}
 
     @api.model
+    def _google_native_specs(self):
+        """{code: spec} of the apps the connector brings itself (calendar_sync.py, contacts.py add theirs)."""
+        return {}
+
+    @api.model
+    def _google_merged_specs(self):
+        """The declared apps, each native app's keys added back where a module replaced its spec (setdefault-style:
+        the module's keys win; scopes, ``uses`` and ``more_settings`` are merged; the native settings become an
+        extra link when the module brings its own)."""
+        specs = dict(self._google_app_specs())
+        for code, native in self._google_native_specs().items():
+            if code not in specs:
+                continue  # the app is not declared (e.g. a test declaring its own apps only)
+            spec = dict(specs[code])
+            if spec is native or spec == native:
+                continue
+            for key, value in native.items():
+                if key in ("read_scopes", "write_scopes", "optional_scopes", "uses"):
+                    merged = list(spec.get(key) or [])
+                    merged += [item for item in value or [] if item not in merged]
+                    spec[key] = merged
+                elif key == "more_settings":
+                    continue
+                else:
+                    spec.setdefault(key, value)
+            more = [tuple(item) for item in spec.get("more_settings") or []]
+            if native.get("settings_action") and spec.get("settings_action") != native["settings_action"]:
+                more.append((native.get("settings_label") or "Settings", native["settings_action"]))
+            more += [tuple(item) for item in native.get("more_settings") or [] if tuple(item) not in more]
+            spec["more_settings"] = more
+            specs[code] = spec
+        return specs
+
+    @api.model
     def _google_sync_apps(self):
         """One google.connector.app row per declared app, and per app of the catalog whose module exists here
         (a card with Install); their switches stay as they are. An app several modules use (e.g. Gmail: the Gmail
         and Google Voice channels) lists them (``uses``); a row no module declares any more is removed."""
         App = self.env["google.connector.app"].sudo()
         rows = {app.code: app for app in App.search([])}
-        specs = dict(self._google_app_specs())
+        specs = self._google_merged_specs()
         known = set(self.env["ir.module.module"].sudo().search([("name", "in", [c["module"] for c in CATALOG.values()])])
                     .mapped("name"))
         for code, entry in CATALOG.items():
@@ -69,6 +110,8 @@ class GoogleConnector(models.AbstractModel):
                       "module": spec.get("module") or False, "sequence": spec.get("sequence", 10),
                       "read_scopes": " ".join(spec.get("read_scopes") or []) or False,
                       "write_scopes": " ".join(spec.get("write_scopes") or []) or False,
+                      "optional_scopes": " ".join(spec.get("optional_scopes") or []) or False,
+                      "more_settings": json.dumps([list(item) for item in spec.get("more_settings") or []]) or False,
                       "needs_account": spec.get("needs_account", True), "uses_maps_key": bool(spec.get("uses_maps_key")),
                       "uses_server_key": bool(spec.get("uses_server_key")),
                       "settings_action": spec.get("settings_action") or False}
@@ -83,7 +126,7 @@ class GoogleConnector(models.AbstractModel):
     @api.model
     def _google_app(self, code):
         app = self.env["google.connector.app"].sudo().search([("code", "=", code)], limit=1)
-        if not app and code in self._google_app_specs():
+        if not app and code in self._google_merged_specs():
             app = self._google_sync_apps().filtered(lambda a: a.code == code)
         return app
 
@@ -157,7 +200,7 @@ class GoogleConnector(models.AbstractModel):
         """What a sign-in asks for: the apps that are on (reads, and writes where allowed)."""
         scopes = list(BASE_SCOPES)
         for app in self.env["google.connector.app"].sudo().search([("on", "=", True), ("needs_account", "=", True)]):
-            scopes += app._google_scopes()
+            scopes += app._google_scopes(optional=True)
         return sorted(set(scopes))
 
     @contextmanager

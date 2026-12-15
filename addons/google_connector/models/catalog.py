@@ -5,11 +5,7 @@ CATALOG = {
     "gmail": {"label": "Gmail", "module": "cfd_channel_gmail", "sequence": 10,
               "description": "Gmail mailboxes read and answered: emails (Gmail channel), Google Voice texts "
                              "(Google Voice channel)."},
-    "contacts": {"label": "Google Contacts", "module": "cfd_google_contacts", "sequence": 20,
-                 "description": "Your contacts' Google photos (read only): Communication Flows' contacts without a "
-                                "photo get theirs."},
-    "calendar": {"label": "Google Calendar", "module": "mtbg_tours_google_calendar", "sequence": 30,
-                 "description": "Shifts in each staff member's calendar, departures in a company calendar."},
+    # Google Contacts and Google Calendar are the connector's own (contacts.py, calendar_sync.py)
     "maps": {"label": "Google Maps", "module": "mtbg_tours_google_maps", "sequence": 40, "needs_account": False,
              "uses_maps_key": True,
              "description": "Address search on forms, pickup points as map links and pictures."},
@@ -45,11 +41,12 @@ PHOTOS_NOTE = ("Google Photos: the Photos Library API must be enabled in the Goo
 
 # what an app shows only after its first read from Google (Set up Google's last step: say so, and open it there)
 FIRST_SYNC = {
-    "contacts": "The Google photo source stays empty until Google Contacts is read once: Open, Check (reads Google "
-                "only, shows how many contacts it can fill), then Fill. After that it refreshes every night.",
-    "calendar": "Nothing is in Google Calendar until its first sync: Open, choose the calendars, then Save and Sync "
-                "now (this writes to Google Calendar and invites the staff to their shifts). After that it follows "
-                "every change within the minute.",
+    "contacts": "Nothing is copied to Google until Copy to Google: Open the card's settings, switch the copy on, "
+                "Reconnect the account once, Count first, then Copy to Google. After that what changes is sent every "
+                "hour.",
+    "calendar": "Nothing is synced until the two-way sync is switched on: Open the card's settings, Load calendars "
+                "(or Create calendar), choose it, switch Two-way sync on, Save. After that Odoo's changes go within "
+                "the minute and Google's come every 5 minutes.",
     "reviews": "No review comes in until the review account finds its locations: Reviews › Accounts › the Google "
                "account › Find Locations, then Sync Now. After that the reviews sync every day.",
     "search_console": "Nothing is in the Search Console reports until the property is chosen: Open, choose the "

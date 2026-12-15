@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_google_calendar_settings_form" model="ir.ui.view">
+        <field name="name">google.calendar.settings.form</field>
+        <field name="model">google.calendar.settings</field>
+        <field name="arch" type="xml">
+            <form string="Google Calendar">
+                <h4>Odoo's calendar and a Google calendar, both ways</h4>
+                <p class="text-muted">
+                    An event made, changed, archived or deleted in Odoo is sent to the Google calendar within the
+                    minute (with Writes allowed); what changes in Google comes into Odoo every 5 minutes (deleted in
+                    Google: archived in Odoo). The latest change wins. Repeating Google events come in as their single
+                    occurrences. Attendees are not synced and nobody gets an email from Google or Odoo.
+                </p>
+                <group>
+                    <group>
+                        <field name="sync_on"/>
+                        <field name="calendar_id"/>
+                    </group>
+                    <group>
+                        <field name="new_calendar_name" placeholder="e.g. Company calendar"/>
+                        <button name="action_create_calendar" type="object" string="Create calendar" class="btn-link"
+                                icon="fa-plus" invisible="not new_calendar_name" colspan="2"/>
+                    </group>
+                </group>
+                <div class="alert alert-info" role="status"><field name="status"/></div>
+                <group>
+                    <field name="last_run"/>
+                    <field name="last_error" invisible="not last_error" class="text-danger"/>
+                </group>
+                <div class="alert alert-success" role="status" invisible="not result"><field name="result"/></div>
+                <footer>
+                    <button name="action_save" type="object" string="Save" class="btn-primary"/>
+                    <button name="action_load_calendars" type="object" string="Load calendars" icon="fa-refresh"/>
+                    <button name="action_sync_now" type="object" string="Sync now" invisible="not sync_on or not calendar_id"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_google_calendar_settings" model="ir.actions.act_window">
+        <field name="name">Google Calendar</field>
+        <field name="res_model">google.calendar.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

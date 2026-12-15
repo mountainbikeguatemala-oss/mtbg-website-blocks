@@ -31,8 +31,9 @@ export class GoogleConnectorCards extends Component {
         await this.load();
     }
 
-    async openSettings(card) {
-        const action = await this.orm.call("google.connector.app", "action_open_settings", [[card.id]]);
+    async openSettings(card, index = null) {
+        const args = index === null ? [[card.id]] : [[card.id], index];
+        const action = await this.orm.call("google.connector.app", "action_open_settings", args);
         if (action) {
             this.action.doAction(action);
         }

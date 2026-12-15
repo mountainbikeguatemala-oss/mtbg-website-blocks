@@ -26,7 +26,11 @@
                         <label class="form-check-label">Writes allowed</label>
                     </div>
                     <span t-if="card.account" class="text-muted"><i class="fa fa-google me-1"/><t t-esc="card.account"/></span>
-                    <a t-if="card.settings" href="#" class="ms-auto" t-on-click.prevent="() => this.openSettings(card)">Settings</a>
+                    <span class="ms-auto d-flex gap-3">
+                        <a t-foreach="card.more_settings or []" t-as="more" t-key="more.index" href="#"
+                           class="o_google_card_more" t-on-click.prevent="() => this.openSettings(card, more.index)" t-esc="more.label"/>
+                        <a t-if="card.settings" href="#" t-on-click.prevent="() => this.openSettings(card)">Settings</a>
+                    </span>
                 </div>
                 <div t-else="" class="mt-2">
                     <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => this.install(card)">Install</button>

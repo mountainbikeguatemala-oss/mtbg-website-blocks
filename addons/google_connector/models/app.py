@@ -1,5 +1,7 @@
 """One Google app of the connector (Gmail, Voice, Calendar, Maps...): declared by its module
 (google.connector._google_app_specs), switched on here, with or without writes, on one Google account."""
+import json
+
 from odoo import _, api, fields, models
 
 
@@ -20,6 +22,9 @@ class GoogleConnectorApp(models.Model):
                                  help="The Google account the app uses (the first connected one when empty).")
     read_scopes = fields.Text(readonly=True)
     write_scopes = fields.Text(readonly=True)
+    optional_scopes = fields.Text(readonly=True, help="Asked at sign-in with the writes, never required (e.g. "
+                                                       "creating a Google calendar).")
+    more_settings = fields.Text(readonly=True, help="Extra settings links of the card (JSON: [[label, action]]).")
     needs_account = fields.Boolean(readonly=True, default=True)
     uses_maps_key = fields.Boolean(readonly=True)
     uses_server_key = fields.Boolean(readonly=True, help="Calls Google from the server with the connector's server API "
@@ -69,13 +74,23 @@ class GoogleConnectorApp(models.Model):
             else:
                 app.status = "ready"
 
-    def _google_scopes(self):
-        """The access the app needs as it is switched (reads, and writes when allowed)."""
+    def _google_scopes(self, optional=False):
+        """The access the app needs as it is switched (reads, and writes when allowed); ``optional``: with the
+        optional access a sign-in asks for too."""
         self.ensure_one()
         scopes = (self.read_scopes or "").split()
         if self.writes_allowed:
             scopes += (self.write_scopes or "").split()
+            if optional:
+                scopes += (self.optional_scopes or "").split()
         return scopes
+
+    def _google_more_settings(self):
+        self.ensure_one()
+        try:
+            return [(str(label), str(action)) for label, action in json.loads(self.more_settings or "[]")]
+        except (TypeError, ValueError):
+            return []
 
     def _google_account(self):
         self.ensure_one()
@@ -97,11 +112,16 @@ class GoogleConnectorApp(models.Model):
         app.invalidate_recordset(["calls_day", "calls_today"])
         return True
 
-    def action_open_settings(self):
+    def action_open_settings(self, index=None):
+        """The card's settings; ``index``: its extra link of that position (more_settings)."""
         self.ensure_one()
-        if not self.settings_action:
+        xmlid = self.settings_action
+        if index is not None:
+            more = self._google_more_settings()
+            xmlid = more[int(index)][1] if 0 <= int(index) < len(more) else False
+        if not xmlid or not self.env.ref(xmlid, raise_if_not_found=False):
             return False
-        return self.env["ir.actions.actions"]._for_xml_id(self.settings_action)
+        return self.env["ir.actions.actions"]._for_xml_id(xmlid)
 
     def write(self, vals):
         switched = {"on", "writes_allowed", "account_id"} & set(vals)
@@ -121,5 +141,7 @@ class GoogleConnectorApp(models.Model):
                  "module": app.module or "", "version": app.version or "", "installed": app.installed,
                  "on": app.on, "writes_allowed": app.writes_allowed, "status": app.status,
                  "status_label": statuses.get(app.status, ""), "account": app._google_account().email or "",
-                 "has_writes": bool(app.write_scopes), "settings": bool(app.settings_action)}
+                 "has_writes": bool(app.write_scopes), "settings": bool(app.settings_action),
+                 "more_settings": [{"index": i, "label": self.env._(label)}
+                                   for i, (label, _action) in enumerate(app._google_more_settings())]}
                 for app in self.sudo().search([])]

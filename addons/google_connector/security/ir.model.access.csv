@@ -12,3 +12,9 @@ access_google_search_console_day_user,google.search.console.day user,model_googl
 access_google_search_console_row_admin,google.search.console.row admin,model_google_search_console_row,base.group_system,1,1,1,1
 access_google_search_console_row_user,google.search.console.row user,model_google_search_console_row,base.group_user,1,0,0,0
 access_google_search_console_setup_admin,google.search.console.setup admin,model_google_search_console_setup,base.group_system,1,1,1,1
+access_google_calendar_tombstone_admin,google.calendar.tombstone admin,model_google_calendar_tombstone,base.group_system,1,1,1,1
+access_google_calendar_link_admin,google.calendar.link admin,model_google_calendar_link,base.group_system,1,1,1,1
+access_google_calendar_link_user,google.calendar.link user,model_google_calendar_link,base.group_user,1,0,0,0
+access_google_calendar_settings_admin,google.calendar.settings admin,model_google_calendar_settings,base.group_system,1,1,1,1
+access_google_contact_link_admin,google.contact.link admin,model_google_contact_link,base.group_system,1,1,1,1
+access_google_contacts_settings_admin,google.contacts.settings admin,model_google_contacts_settings,base.group_system,1,1,1,1

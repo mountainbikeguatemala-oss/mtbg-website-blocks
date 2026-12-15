@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_google_contacts_settings_form" model="ir.ui.view">
+        <field name="name">google.contacts.settings.form</field>
+        <field name="model">google.contacts.settings</field>
+        <field name="arch" type="xml">
+            <form string="Google Contacts">
+                <h4>Copy Odoo contacts to Google</h4>
+                <p class="text-muted">One way: contacts are managed in Odoo; nothing is read back from Google.</p>
+                <p class="text-muted">
+                    Odoo's contacts (people, staff and suppliers' people with an email or a phone; not companies, not
+                    the contacts an extension leaves out, like blocked senders) are copied to Google Contacts and kept up to date: name, emails, phones, company,
+                    job title and photo. Archived or deleted in Odoo: they lose the label. Nothing is ever deleted in
+                    Google.
+                </p>
+                <group>
+                    <group>
+                        <field name="push"/>
+                        <field name="account_id" invisible="not push" options="{'no_create': True}"/>
+                        <field name="label" invisible="not push" placeholder="Your company"/>
+                    </group>
+                    <group invisible="not push">
+                        <field name="match"/>
+                        <field name="per_day"/>
+                    </group>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not reconnect">
+                    <field name="status"/>
+                    <button name="action_reconnect" type="object" string="Reconnect" class="btn-link" icon="fa-google"/>
+                </div>
+                <div class="alert alert-info" role="status" invisible="reconnect"><field name="status"/></div>
+                <group invisible="not checked">
+                    <group string="Google">
+                        <field name="google_total"/>
+                        <field name="after" class="fw-bold"/>
+                        <field name="days"/>
+                    </group>
+                    <group string="Odoo contacts">
+                        <field name="to_create"/>
+                        <field name="to_merge"/>
+                        <field name="to_skip"/>
+                        <field name="to_update"/>
+                        <field name="to_unlabel"/>
+                        <field name="unchanged"/>
+                    </group>
+                </group>
+                <div class="alert alert-danger" role="alert" invisible="not too_many">
+                    A Google account holds 25,000 contacts at most: new contacts stop 500 before that (the account
+                    keeps room for its own).
+                </div>
+                <div class="alert alert-success" role="status" invisible="not result"><field name="result"/></div>
+                <field name="checked" invisible="1"/>
+                <field name="started" invisible="1"/>
+                <field name="reconnect" invisible="1"/>
+                <field name="too_many" invisible="1"/>
+                <group string="Progress" invisible="not started">
+                    <group>
+                        <field name="last_run"/>
+                        <field name="still_to_send"/>
+                    </group>
+                    <group>
+                        <field name="today_created"/>
+                        <field name="today_updated"/>
+                    </group>
+                </group>
+                <div class="alert alert-danger" role="alert" invisible="not started or not last_error">
+                    <field name="last_error"/>
+                </div>
+                <p class="text-muted small" invisible="not started">
+                    Copying in the background: every hour what changed is sent, at most the daily number; a first
+                    copy that is not finished goes on the next day.
+                </p>
+                <footer>
+                    <button name="action_save" type="object" string="Save" class="btn-primary"/>
+                    <button name="action_check" type="object" string="Count first" invisible="not push or reconnect"/>
+                    <button name="action_start" type="object" string="Copy to Google" class="btn-primary"
+                            invisible="not push or reconnect or (not checked and not started)"
+                            confirm="Copy these contacts to Google in the background (starts within a minute, and every hour from now on what changes)?"/>
+                    <button name="action_stop" type="object" string="Stop copying" invisible="not started"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_google_contacts_settings" model="ir.actions.act_window">
+        <field name="name">Google Contacts</field>
+        <field name="res_model">google.contacts.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

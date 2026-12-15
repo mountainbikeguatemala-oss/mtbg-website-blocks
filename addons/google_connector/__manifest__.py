@@ -1,9 +1,10 @@
 {
     "name": "Google Connector",
-    "version": "19.0.1.7.3",
+    "version": "19.0.1.8.0",
     "category": "Productivity/Connectors",
-    "summary": "One Google login for every Google app (Gmail, Voice, Calendar, Maps): setup wizard, switches, shared "
-               "client with limits and retries, sync log",
+    "summary": "One Google login for every Google app (Gmail, Voice, Calendar, Contacts, Maps): setup wizard, switches, "
+               "shared client with limits and retries, sync log; Google Calendar two-way sync and Google Contacts copy "
+               "built in",
     "description": """
 One Google connection for the apps that use Google, like the Zoho extension does for Zoho:
 
@@ -27,6 +28,13 @@ plug into it.
   Search Console reports (Website › Reporting when Website is installed, else their own menu), with an SEO summary
   (28 days against the 28 before) on the app's card.
 
+* Google Calendar (built in, the "calendar" card): Odoo's calendar and one Google calendar kept in step both
+  ways (off until switched on in the card's settings); a registry (google.calendar.source) for extensions that
+  send their own records as events.
+* Google Contacts (built in, the "contacts" card): Odoo contacts copied to Google Contacts, one way (contacts are
+  managed in Odoo): label, daily cap, count first, background batches, merged never duplicated; nothing deleted
+  in Google.
+
 Search Console setup:
 
 1. The website's property exists and is verified in Google Search Console: a URL-prefix property
@@ -44,13 +52,15 @@ Search Console setup:
     "author": "MTBG Tours contributors",
     "license": "LGPL-3",
     "mtbg_github_source": {"repo": "git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git", "subdir": "addons"},
-    "depends": ["base_setup", "web"],
+    "depends": ["base_setup", "web", "calendar"],
     "external_dependencies": {"python": ["requests"]},
     "data": [
         "security/ir.model.access.csv",
         "views/setup_views.xml",
         "views/connector_views.xml",
         "views/search_console_views.xml",
+        "views/calendar_views.xml",
+        "views/contacts_views.xml",
         "data/ir_cron.xml",
     ],
     "assets": {

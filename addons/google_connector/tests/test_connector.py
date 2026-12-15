@@ -229,7 +229,7 @@ class TestGoogleConnector(TransactionCase):
         wizard.action_next()
         self.assertEqual(wizard.step, "first")
         self.assertIn(contacts, wizard.first_app_ids)
-        self.assertIn("Check", contacts.first_sync_note)
+        self.assertIn("Count first", contacts.first_sync_note)
         with patch.object(GoogleConnector, "_google_check_client", lambda self, c, s: "invalid_client"):
             bad = self.env["google.connector.setup"].create({"step": "client", "client_id": "x", "client_secret": "y"})
             with self.assertRaises(Exception):
