@@ -1,6 +1,6 @@
 {
     'name': 'Zoho Connector',
-    'version': '19.0.0.3.6',
+    'version': '19.0.0.3.7',
     'category': 'Services',
     'summary': 'One login for every Zoho app (Books, Expense, Shifts): setup wizard, a switch per app, the references '
                'of Odoo records in Zoho, the sync log; Zoho Books expenses Import & Sync; vendors in Zoho Books',
@@ -29,7 +29,8 @@ took this part over from the Tours' Zoho extension, which keeps the tours' Zoho 
 * Expenses recorded in Odoo (0.3.0): any model with Admin Look's expense mixin (``mtbg.expense.source``, e.g. the
   shop's used purchases) is a Zoho Books expense once saved: its category's account, its payment method's paid
   through account (both lists filled by Sync from Zoho Books), its vendor, its receipt, Zoho's rate; changes update
-  it, a deletion deletes it, an error shows on the record and is retried every hour.
+  it, a deletion deletes it, an error shows on the record and is retried every hour. Hooks (0.3.7): ``_mtbg_zoho_ready``
+  (not an expense to send yet: not sent) and ``_mtbg_zoho_receipt`` (the file attached).
 """,
     'author': 'MTBG Tours contributors',
     'license': 'LGPL-3',

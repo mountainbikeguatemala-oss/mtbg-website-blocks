@@ -151,7 +151,7 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
             if not ref:
                 continue
             record.expense_sync_state = ref.state
-            record.expense_sync_error = ref.error or False if ref.state in ('error', 'waiting') else False
+            record.expense_sync_error = ref.error or False if ref.state in ('error', 'waiting', 'skipped') else False
             record.expense_sync_url = ref.zoho_url or False if ref.state == 'done' else False
 
     def action_mtbg_expense_send(self):
@@ -172,6 +172,11 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
         Ref = self.env['mtbg.zoho.ref'].sudo()
         for record in self:
             ref = Ref._mtbg_find(record, 'books', KIND)
+            if not deleted and not (ref and ref.zoho_id) and not record._mtbg_zoho_ready():
+                # not an expense to send yet (a draft...): nothing queued (0.3.7)
+                if ref and ref.state != 'skipped':
+                    ref.write({'state': 'skipped', 'error': _("Not ready to send (e.g. a draft).")})
+                continue
             if deleted and not (ref and ref.zoho_id):
                 if ref:
                     ref.write({'state': 'skipped', 'error': _("Deleted in Odoo before it was sent.")})
@@ -229,6 +234,22 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
             ref.write({'state': 'error', 'error': str(error)[:500]})
 
     # ------------------------------------------------------------------ one expense
+    def _mtbg_zoho_ready(self):
+        """Hook (0.3.7): whether this record is an expense to send now (default: always, once saved). A model whose
+        records start as drafts (or may stop being expenses) says no: nothing is sent; one sent before is left as it
+        is in Zoho Books, with a note on its reference (a deletion still deletes it)."""
+        self.ensure_one()
+        return True
+
+    def _mtbg_zoho_receipt(self):
+        """Hook (0.3.7): the receipt file to attach, ``(name, raw bytes, mimetype, checksum)`` or None. Default: the
+        record's receipt. A model with several files may merge them (Zoho Books keeps one receipt per expense)."""
+        self.ensure_one()
+        receipt = self.receipt_id
+        if not (receipt and receipt.raw):
+            return None
+        return receipt.name or 'receipt', receipt.raw, receipt.mimetype or 'image/jpeg', receipt.checksum or ''
+
     def _mtbg_zoho_marker(self):
         return f"({self._mtbg_expense_reference()})"
 
@@ -297,13 +318,21 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
             return False
         try:
             with self.env.cr.savepoint():
+                if not record._mtbg_zoho_ready():
+                    if ref.zoho_id:
+                        error = _("Not an expense to send in Odoo any more: Zoho Books expense %s was left as it is "
+                                  "(change or delete it there by hand if needed).", ref.zoho_id)
+                    else:
+                        error = _("Not ready to send (e.g. a draft).")
+                    ref.write({'state': 'skipped', 'error': error})
+                    return False
                 payload = record._mtbg_zoho_payload(books, cache)
                 if isinstance(payload, str):
                     Ref._mtbg_set(record, 'books', KIND, state='error', error=payload)
                     return False
-                receipt = record.receipt_id
+                receipt = record._mtbg_zoho_receipt()
                 stamp = hashlib.sha1((json.dumps(payload, sort_keys=True, default=str)
-                                      + (receipt.checksum or '')).encode()).hexdigest()
+                                      + (receipt[3] if receipt else '')).encode()).hexdigest()
                 if ref.zoho_id and ref.fingerprint == stamp:
                     Ref._mtbg_set(record, 'books', KIND, state='done')
                     return False
@@ -316,10 +345,9 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
                 else:
                     expense_id = str(books.request('POST', 'expenses', json=payload,
                                                    record=record)['expense']['expense_id'])
-                if receipt and receipt.raw:
+                if receipt:
                     books.request('POST', f'expenses/{expense_id}/receipt', record=record,
-                                  files={'receipt': (receipt.name or 'receipt', receipt.raw,
-                                                     receipt.mimetype or 'image/jpeg')})
+                                  files={'receipt': receipt[:3]})
                 Ref._mtbg_set(record, 'books', KIND, state='done', zoho_id=expense_id, fingerprint=stamp)
                 return True
         except ZohoWriteBlocked:

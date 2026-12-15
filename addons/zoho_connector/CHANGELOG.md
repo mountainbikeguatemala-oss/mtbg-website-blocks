@@ -2,6 +2,14 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.7 · 2026-12-15
+- Expenses recorded in Odoo: two hooks on the expense mixin for models whose records are not always expenses to send.
+  `_mtbg_zoho_ready()` (default: always): a record that says no is not sent (a draft); one sent before is left as it
+  is in Zoho Books, its reference noting why (a deletion still deletes it, as before). `_mtbg_zoho_receipt()` (default:
+  the record's receipt): the file attached, so a model with several files can merge them into one. Nothing changes for
+  the models using the mixin today.
+- A skipped expense shows why on the record (its note), as an error or a waiting one does.
+
 ## 19.0.0.3.3 · 2026-11-20
 - Fix: a call through the linked site sends the HTTP method as `verb` (Site Link Connector 0.2.7); before, every call
   through the link failed before leaving the site.
