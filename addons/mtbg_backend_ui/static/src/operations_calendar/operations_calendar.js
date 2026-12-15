@@ -392,7 +392,7 @@ export class OperationsCalendarController extends PanelCalendarController {
             return saved;
         }
         const phone = this.props.context?.mtbg_phone_view;
-        return this.env.isSmall && VIEWS.includes(phone) ? phone : "calendar";
+        return (this.ui?.isSmall ?? this.env.isSmall) && VIEWS.includes(phone) ? phone : "calendar";
     }
 
     setView(view) {
