@@ -45,6 +45,8 @@ class FakeCalendar:
     def get(self, url, params=None):
         params = params or {}
         self.calls.append(("GET", url, dict(params)))
+        if "/events/" in url:
+            return self.events[url.rsplit("/", 1)[1]]
         if url.endswith("/users/me/calendarList"):
             return {"items": [{"id": CAL, "summary": "Team"}, {"id": "me@example.com", "summary": "Me"}]}
         assert "/events" in url
@@ -59,7 +61,7 @@ class FakeCalendar:
         assert params.get("singleEvents") == "true", "a series is read as its occurrences"
         self.changed = []
         self.token += 1
-        return {"items": [self.events[gid] for gid in ids], "nextSyncToken": "t%s" % self.token}
+        return {"items": [self.events[gid] for gid in ids if gid in self.events], "nextSyncToken": "t%s" % self.token}
 
     def post(self, url, json=None, params=None):  # noqa: A002
         self.calls.append(("POST", url, params))
@@ -71,12 +73,14 @@ class FakeCalendar:
         self.changed.append(item["id"])
         return item
 
-    def patch(self, url, json=None, params=None):  # noqa: A002
+    def patch(self, url, json=None, params=None, headers=None):  # noqa: A002
         self.calls.append(("PATCH", url, params))
         assert (params or {}).get("sendUpdates") == "none"
         gid = url.rsplit("/", 1)[1]
         if gid not in self.events:
             raise GoogleError("Google error 404: Not Found", status=404)
+        if headers and headers.get("If-Match") and headers["If-Match"] != self.events[gid]["etag"]:
+            raise GoogleError("Google error 412: Precondition Failed", status=412)
         return self.touch(gid, **json)
 
     def put(self, url, json=None, params=None):  # noqa: A002
@@ -133,9 +137,17 @@ class TestGoogleCalendarSync(TransactionCase):
         return self.env["ir.cron.trigger"].search_count([("cron_id", "=", self.cron.id)])
 
     # ------------------------------------------------------------------ the card
+    def replaced(self):
+        """The card's spec as an extension replaces it (the replacement of the test, or a real one installed)."""
+        merged = self.G._google_merged_specs()["calendar"]
+        return merged if merged.get("module") != "google_connector" else None
+
     def test_card_is_the_connectors_own_and_off(self):
-        self.assertEqual(self.app.module, "google_connector")
-        self.assertEqual(self.app.settings_action, "google_connector.action_google_calendar_settings")
+        if not self.replaced():
+            self.assertEqual(self.app.module, "google_connector")
+            self.assertEqual(self.app.settings_action, "google_connector.action_google_calendar_settings")
+        else:  # an extension's calendar card installed: the two-way sync is its extra link
+            self.assertIn("google_connector.action_google_calendar_settings", self.app.more_settings)
         self.assertEqual(self.app.optional_scopes, " ".join(OPTIONAL_SCOPES))
         self.assertTrue(self.app.installed)
         self.assertFalse(self.app.on)
@@ -151,6 +163,16 @@ class TestGoogleCalendarSync(TransactionCase):
     def test_spec_replaced_by_a_module_keeps_the_native_parts(self):
         """An extension declaring its own calendar card (dict(super(), calendar={...})) wins on its keys; the
         connector's two-way settings become an extra link and the scopes are merged."""
+        real = self.replaced()
+        if real:  # an extension replacing the card is installed: checked as it is
+            self.G._google_sync_apps()
+            self.assertEqual(real["optional_scopes"], OPTIONAL_SCOPES)
+            self.assertEqual(set(real["write_scopes"]) & set(WRITE_SCOPES), set(WRITE_SCOPES))
+            self.assertIn(("Calendar two-way sync", "google_connector.action_google_calendar_settings"),
+                          real["more_settings"])
+            self.assertNotEqual(real["settings_action"], "google_connector.action_google_calendar_settings")
+            self.assertEqual(self.app.action_open_settings(0)["res_model"], "google.calendar.settings")
+            return
         original = GoogleConnector._google_app_specs
 
         def specs(this):
@@ -301,6 +323,36 @@ class TestGoogleCalendarSync(TransactionCase):
         self.google.touch(item["id"], summary="Plan (Google, newer)")
         self.Sync.gcal_sync()
         self.assertEqual(event.name, "Plan (Google, newer)")
+
+    def test_changed_on_both_sides_before_a_read(self):
+        """Odoo sends with the etag it last read: Google changed meanwhile (412), the latest change wins."""
+        self.switch_on()
+        event = self.event(name="Both")
+        self.Sync.gcal_sync()
+        gid = event.google_connector_event_id
+        # Google changed earlier than Odoo: Odoo's is sent anyway
+        self.google.events[gid].update(summary="Google, earlier", etag='"x-2"', updated="2026-01-02T00:00:00Z")
+        event.name = "Odoo, later"
+        self.Sync._gcal_push(self.google, CAL)
+        self.assertEqual(self.google.events[gid]["summary"], "Odoo, later")
+        # Google changed later than Odoo: Google's comes in, nothing sent
+        event.name = "Odoo, earlier"
+        self.google.events[gid].update(summary="Google, later", etag='"x-9"',
+                                       updated=(datetime.utcnow() + timedelta(hours=1)).isoformat() + "Z")
+        self.Sync._gcal_push(self.google, CAL)
+        self.assertEqual(event.name, "Google, later")
+        self.assertFalse(event.google_connector_pending)
+        self.assertEqual(event.google_connector_etag, '"x-9"')
+
+    def test_gone_in_google_archived_in_odoo(self):
+        self.switch_on()
+        event = self.event(name="Purged")
+        self.Sync.gcal_sync()
+        del self.google.events[event.google_connector_event_id]
+        event.name = "Purged (changed)"
+        self.Sync.gcal_sync()
+        self.assertFalse(event.active, "deleted in Google: archived in Odoo, not made again")
+        self.assertEqual(len(self.google.ops("POST")), 1)
 
     def test_recurring_occurrences_not_duplicated(self):
         self.switch_on()

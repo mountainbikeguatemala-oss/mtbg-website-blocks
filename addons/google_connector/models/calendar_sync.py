@@ -10,7 +10,9 @@ Two-way sync (Settings › Google › Google Calendar › Settings; off until sw
 * Google -> Odoo: the job (every 5 minutes) reads what changed since the last read (Google's syncToken; the first
   read, and a full one again when Google answers 410, takes PAST_DAYS back and FUTURE_DAYS ahead). New in Google:
   created in Odoo; changed: updated; deleted (cancelled) in Google: archived in Odoo.
-* Latest update wins: a Google change older than an Odoo change not sent yet is left out (Odoo's is sent).
+* Latest update wins: a Google change older than an Odoo change not sent yet is left out (Odoo's is sent); Odoo
+  sends with the etag it last read (If-Match) and on Google's 412 the newer side is kept. An event gone from Google
+  when Odoo sends a change is archived in Odoo (never made again).
 * Recurring events: Google's series are read as their single occurrences (singleEvents), each one an Odoo event
   of its own; Odoo's recurrences are already single events in Odoo, each sent as one Google event. Nothing is
   duplicated, no rule is translated.
@@ -549,14 +551,26 @@ class GoogleCalendarSync(models.AbstractModel):
         body = self._gcal_body(event)
         answer = None
         if gid:
+            event_url = url + "/" + quote(gid, safe="")
+            headers = {"If-Match": event.google_connector_etag} if event.google_connector_etag else None
             try:
-                answer = client.patch(url + "/" + quote(gid, safe=""), json=dict(body, status="confirmed"),
-                                      params=notify)
-                stats["updated"] += 1
+                answer = client.patch(event_url, json=body, params=notify, headers=headers)
             except GoogleError as error:
-                if error.status not in (404, 410):
+                if error.status in (404, 410):  # gone in Google: archived here (deleted on one side)
+                    silent.write({"active": False, "google_connector_pending": False})
+                    stats["deleted"] += 1
+                    return
+                if error.status != 412:
                     raise
-                answer = None  # deleted in Google meanwhile: made again
+                # changed in Google since it was last read: the latest change wins
+                remote = client.get(event_url) or {}
+                remote_updated = parse_google_time(remote.get("updated"))
+                if remote_updated and event.write_date and remote_updated >= event.write_date:
+                    silent.write({"google_connector_pending": False, "google_connector_etag": False})
+                    self._gcal_apply_google(remote, calendar_id)
+                    return
+                answer = client.patch(event_url, json=body, params=notify)
+            stats["updated"] += 1
         if answer is None:
             answer = client.post(url, json=body, params=notify)
             stats["created"] += 1

@@ -103,6 +103,9 @@ class TestGoogleContactsPush(TransactionCase):
             "name": "ops@example.com", "email": "ops@example.com", "state": "connected", "refresh_token": "r",
             "access_token": "a", "token_expiry": 9999999999, "granted_scopes": " ".join(READ_SCOPES)})
         self.app = self.env["google.connector"]._google_app("contacts")
+        # the read access other modules add to the card (e.g. contact photos), granted earlier
+        self.read_scopes = sorted(set(READ_SCOPES + (self.app.read_scopes or "").split()))
+        self.account.granted_scopes = " ".join(self.read_scopes)
         self.app.write({"on": True})
         self.google = FakePeople()
         connector = type(self.env["google.connector"])
@@ -128,7 +131,7 @@ class TestGoogleContactsPush(TransactionCase):
 
     def switch_on(self):
         self.app.write({"writes_allowed": True})
-        self.account.granted_scopes = " ".join(READ_SCOPES + WRITE_SCOPES)
+        self.account.granted_scopes = " ".join(self.read_scopes + WRITE_SCOPES)
 
     def wizard(self, **values):
         return self.env["google.contacts.settings"].create(values)
@@ -141,14 +144,15 @@ class TestGoogleContactsPush(TransactionCase):
 
     # ------------------------------------------------------------------ off
     def test_off_changes_nothing(self):
-        self.assertEqual(self.app._google_scopes(), [], "no write access asked while it is off")
+        self.assertEqual(self.app._google_scopes(), self.app.read_scopes.split() if self.app.read_scopes else [],
+                         "no write access asked while it is off")
         self.assertEqual(self.app.status, "ready", "the read-only connection stays as it is")
         self.assertEqual(self.env["google.connector"].missing_scopes(), [], "no Reconnect asked")
         wizard = self.wizard()
         self.assertFalse(wizard.push)
         wizard.action_save()
         self.assertFalse(self.app.writes_allowed)
-        self.assertEqual(self.account.granted_scopes, " ".join(READ_SCOPES))
+        self.assertEqual(self.account.granted_scopes, " ".join(self.read_scopes))
         self.assertTrue(self.Push._run()["stopped"])
         self.Push._cron_push()
         self.assertEqual(self.google.calls, [])
