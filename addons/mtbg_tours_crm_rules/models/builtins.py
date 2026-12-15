@@ -41,6 +41,19 @@ class MtbgCrmRule(models.Model):
              'description': _("A contact with the same phone (last 8 digits) or the same email as another is "
                               "flagged on the Possible Duplicates list. Nothing is ever merged."),
              'actions': [{'kind': 'flag_duplicate', 'match_on': 'both'}]},
+            # 0.7.0 (owner, 2026-12-15): merged at once, by Odoo's merge engine (models/contact_merge.py)
+            {'code': 'merge_duplicates', 'name': _("Merge duplicates automatically"), 'icon': 'fa-compress',
+             'sequence': 25, 'model': 'res.partner', 'trigger': 'changed', 'fields': ['email', 'phone'],
+             'once': False,
+             'description': _("When a contact is created or its email or phone is written, any other active contact "
+                              "with the same email or phone (Merge by: email, phone or both) is merged into it at "
+                              "once: its conversations, messages, chatter, events, invoices and every other link "
+                              "move to the contact being edited, and its details only fill that contact's empty "
+                              "fields. A company and a person, people of different companies, a user's contact, "
+                              "contacts of different companies of the database or with two different emails are "
+                              "never merged: they are flagged on Possible Duplicates. Deduplicate now merges the "
+                              "duplicates already there (a dry run first). A merge cannot be undone."),
+             'run': '_mtbg_crm_merge_duplicates'},
             {'code': 'lang_from_country', 'name': _("Spanish for Spanish-speaking countries"), 'icon': 'fa-language',
              'sequence': 40, 'model': 'res.partner', 'trigger': 'changed', 'fields': ['country_id'],
              'description': _("A contact from a Spanish-speaking country whose language is still English (the "

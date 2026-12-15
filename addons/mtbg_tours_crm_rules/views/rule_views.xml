@@ -43,8 +43,11 @@
                     <button name="action_mtbg_dry_run" type="object" string="Dry run" class="btn-primary"
                             invisible="not id or state == 'waiting'"
                             help="What it would change now, changing nothing"/>
+                    <button name="action_mtbg_dedupe_now" type="object" string="Deduplicate now"
+                            invisible="not id or code != 'merge_duplicates' or state == 'waiting'"
+                            help="A dry run of every group of duplicates there are now, with a button to merge them"/>
                     <button name="action_mtbg_run_now" type="object" string="Run now"
-                            invisible="not id or state != 'on'"
+                            invisible="not id or state != 'on' or code == 'merge_duplicates'"
                             confirm="Run this rule now on the records it looks at? The changes are logged and can be undone."/>
                     <field name="state" widget="statusbar"/>
                 </header>
@@ -71,12 +74,14 @@
                             <field name="trigger_field_ids" widget="many2many_tags"
                                    invisible="trigger != 'changed'" options="{'no_create': True}"/>
                             <field name="days" invisible="trigger != 'daily'"/>
+                            <field name="merge_match" invisible="code != 'merge_duplicates'" required="code == 'merge_duplicates'"/>
                         </group>
                         <group>
                             <field name="once"/>
                             <field name="last_run"/>
                             <field name="source" invisible="not source"/>
                             <field name="code" groups="base.group_no_one"/>
+                            <field name="code" invisible="1"/>
                         </group>
                     </group>
                     <field name="description" placeholder="What the rule is for" nolabel="1"/>
@@ -158,13 +163,20 @@
         <field name="arch" type="xml">
             <form create="false" edit="false">
                 <header>
+                    <button name="action_mtbg_merge_now" type="object" string="Merge these now" class="btn-primary"
+                            invisible="not dry_run or rule_code != 'merge_duplicates' or not change_ids"
+                            confirm="Merge the contacts listed now? A merge cannot be undone."/>
                     <button name="action_mtbg_undo" type="object" string="Undo this run"
-                            invisible="dry_run or not change_ids"
+                            invisible="dry_run or not change_ids or rule_code == 'merge_duplicates'"
                             confirm="Put back what this run changed? A field somebody changed since is left as it is."/>
                 </header>
                 <sheet>
                     <div class="alert alert-info" role="alert" invisible="not dry_run">
                         Dry run: nothing was changed. These are the changes the rule would make now.
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="dry_run or rule_code != 'merge_duplicates'">
+                        A merge cannot be undone: the merged contacts are gone, their links and messages are on the
+                        contacts kept.
                     </div>
                     <group>
                         <group>
@@ -172,6 +184,7 @@
                             <field name="date"/>
                             <field name="trigger"/>
                             <field name="dry_run" invisible="1"/>
+                            <field name="rule_code" invisible="1"/>
                         </group>
                         <group>
                             <field name="checked"/>
@@ -274,6 +287,7 @@
                 <button name="action_mtbg_open_other" type="object" icon="fa-external-link" title="Open"/>
                 <field name="reason"/>
                 <field name="value"/>
+                <field name="note" optional="show"/>
                 <field name="state" widget="badge" decoration-warning="state == 'open'"/>
                 <button name="action_mtbg_same" type="object" string="Same person" invisible="state != 'open'"/>
                 <button name="action_mtbg_different" type="object" string="Different" invisible="state != 'open'"/>

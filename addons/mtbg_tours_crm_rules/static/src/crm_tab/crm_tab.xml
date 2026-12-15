@@ -21,6 +21,17 @@
                                     <span t-if="!rule.ready" class="badge text-bg-light ms-1">extension not installed</span>
                                     <div class="small text-muted" t-esc="rule.description"/>
                                     <div t-if="rule.actions.length" class="small"><i class="fa fa-long-arrow-right me-1"/><t t-esc="rule.actions.join(', ')"/></div>
+                                    <div t-if="rule.merges" class="d-flex flex-wrap align-items-center gap-2 small mt-1">
+                                        <label class="mb-0" t-attf-for="mtbg_merge_match_{{rule.id}}">Merge by</label>
+                                        <select t-attf-id="mtbg_merge_match_{{rule.id}}" class="form-select form-select-sm w-auto"
+                                                t-att-disabled="!crm.can_edit"
+                                                t-on-change="(ev) => this.saveCrmRule(rule, { merge_match: ev.target.value })">
+                                            <option t-foreach="rule.merge_matches" t-as="m" t-key="m[0]" t-att-value="m[0]"
+                                                    t-att-selected="m[0] === rule.merge_match" t-esc="m[1]"/>
+                                        </select>
+                                        <button t-if="crm.can_edit and rule.ready" type="button" class="btn btn-sm btn-light"
+                                                t-on-click="() => this.dryRun(rule)"><i class="fa fa-compress me-1"/>Deduplicate now</button>
+                                    </div>
                                 </td>
                                 <td class="small text-nowrap" t-esc="rule.trigger_label"/>
                                 <td class="text-center">
@@ -46,8 +57,13 @@
                                     <div t-if="dry.loading" class="small text-muted"><i class="fa fa-spinner fa-spin me-1"/>Checking…</div>
                                     <t t-else="">
                                         <div class="d-flex align-items-center small mb-1">
-                                            <b class="me-2">Dry run, nothing changed:</b>
-                                            <t t-esc="dry.checked"/> checked, <t t-esc="dry.changed"/> would change
+                                            <t t-if="dry.done"><b class="me-2">Merged:</b><t t-esc="dry.matched"/> contacts merged</t>
+                                            <t t-else="">
+                                                <b class="me-2">Dry run, nothing changed:</b>
+                                                <t t-esc="dry.checked"/> checked, <t t-esc="dry.changed"/> would change
+                                            </t>
+                                            <button t-if="dry.can_merge and crm.can_edit" type="button" class="btn btn-sm btn-primary ms-2"
+                                                    t-on-click="() => this.mergeNow(rule)">Merge these now</button>
                                             <button type="button" class="btn btn-sm btn-link ms-auto" t-on-click="() => this.closeDry(rule)">Close</button>
                                         </div>
                                         <table t-if="dry.changes.length" class="table table-sm small mb-0">
@@ -86,7 +102,8 @@
                         <td class="text-end text-nowrap">
                             <button t-if="data.can_edit and c.kind === 'alert' and !c.resolved and !c.undone" type="button"
                                     class="btn btn-sm btn-light me-1" t-on-click="() => this.resolveChange(c)">Dealt with</button>
-                            <button t-if="data.can_edit and !c.undone" type="button" class="btn btn-sm btn-light"
+                            <span t-if="c.kind === 'merge'" class="small text-muted">Cannot be undone</span>
+                            <button t-elif="data.can_edit and !c.undone" type="button" class="btn btn-sm btn-light"
                                     t-on-click="() => this.undoChange(c)"><i class="fa fa-undo me-1"/>Undo</button>
                         </td>
                     </tr>

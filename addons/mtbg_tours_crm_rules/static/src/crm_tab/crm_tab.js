@@ -42,6 +42,20 @@ export const crmRulesMethods = {
         }
     },
 
+    async mergeNow(rule) {
+        if (!window.confirm(_t("Merge the contacts listed now? A merge cannot be undone."))) {
+            return;
+        }
+        this.state.crmDry[rule.id] = { loading: true };
+        try {
+            this.state.crmDry[rule.id] = await this.orm.call(RULE, "mtbg_crm_merge_now", [rule.id]);
+        } catch (error) {
+            delete this.state.crmDry[rule.id];
+            throw error;
+        }
+        await this.loadCrm();
+    },
+
     closeDry(rule) {
         delete this.state.crmDry[rule.id];
     },

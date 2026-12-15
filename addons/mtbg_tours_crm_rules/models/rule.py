@@ -465,8 +465,15 @@ class MtbgCrmRule(models.Model):
         spec = rule._mtbg_spec()
         planned = None
         if spec and spec.get('run'):
-            found = getattr(self.env[spec['source']].sudo().with_context(mtbg_crm_rule_running=True),
-                            spec['run'])(rule, records)
+            # 0.7.0: the run and dry run in the context; a run that logs its own changes returns them (a merge)
+            if self.env.context.get('mtbg_crm_merge_scope'):
+                run.merge_scope = self.env.context['mtbg_crm_merge_scope']
+            found = getattr(self.env[spec['source']].sudo().with_context(
+                mtbg_crm_rule_running=True, mtbg_crm_run_id=run.id, mtbg_crm_dry=dry), spec['run'])(rule, records)
+            if isinstance(found, models.BaseModel) and found._name == 'mtbg.crm.rule.change':
+                if not dry:
+                    rule.last_run = fields.Datetime.now()
+                return run
             if isinstance(found, list):
                 planned = found
                 records = self.env[rule.model_name].browse([c['record'].id for c in found])
@@ -645,7 +652,7 @@ class MtbgCrmRuleChange(models.Model):
     res_name = fields.Char(string='Record')
     kind = fields.Selection([('field', "Field"), ('tag_add', "Tag added"), ('tag_remove', "Tag removed"),
                              ('activity', "To-do"), ('note', "Note"), ('duplicate', "Possible duplicate"),
-                             ('alert', "Alert")], required=True)
+                             ('alert', "Alert"), ('merge', "Merged (cannot be undone)")], required=True)
     field_name = fields.Char(string='Field')
     field_label = fields.Char(string='Field label')
     old_value = fields.Json()
@@ -752,8 +759,13 @@ class MtbgCrmRuleChange(models.Model):
 
     def action_mtbg_undo(self):
         """Put back what the rule changed: a field (only if nobody changed it since), a tag, a to-do, a note, a
-        duplicate flag."""
-        for change in self.sudo().filtered(lambda c: not c.undone and not c.dry_run):
+        duplicate flag. A merge cannot be undone (the merged contact is gone): left as it is."""
+        todo = self.sudo().filtered(lambda c: not c.undone and not c.dry_run)
+        merges = todo.filtered(lambda c: c.kind == 'merge')
+        if merges and merges == todo:
+            raise UserError(self.env._("A merge cannot be undone: the merged contact is gone (its links and messages "
+                                       "are on the contact kept)."))
+        for change in todo - merges:
             record = self.env[change.res_model].browse(change.res_id).exists().sudo() \
                 if change.res_model in self.env else None
             if record is None or not record:

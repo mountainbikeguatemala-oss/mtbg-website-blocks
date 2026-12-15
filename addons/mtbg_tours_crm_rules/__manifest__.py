@@ -1,6 +1,6 @@
 {
     'name': 'Contacts & Leads',
-    'version': '19.0.0.6.7',
+    'version': '19.0.0.7.0',
     # where the updater gets it (the universal repo; owner, 2026-11-18: contact rules go global, from the Tours repo)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -17,6 +17,12 @@ with its own logic; a dry run shows what it would change; every change is logged
 * Possible duplicates by phone or email (flagged on Possible Duplicates; never merged)
 * De-duplicate (0.5.2) in a contact's gear menu, in place of Duplicate: its likely duplicates (email, phone, a
   "(copy)" name) in Odoo's merge dialog, the most complete proposed as the one kept; merged only on a person's click
+* Merge duplicates automatically (0.7.0): a contact created or given an email / phone that another active contact
+  has is merged with it at once by Odoo's merge engine (every link, conversation and message moves; the contact
+  edited kept, its empty fields filled); Merge by email, phone or both (a site setting on the rule); a company and a
+  person, people of different companies, a user's contact, contacts of different companies of the database or with
+  two different emails are flagged instead; Deduplicate now (and Merge duplicates on contacts picked in a list), a
+  dry run first, keeps the most complete. A merge cannot be undone
 * Spanish for Spanish-speaking countries
 * Extensions bring their own helpers with ``_mtbg_crm_rule_sources()`` on their own model, like the Alert Feed's sources
 

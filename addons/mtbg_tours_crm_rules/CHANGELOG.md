@@ -1,5 +1,32 @@
 # Changelog
 
+## 19.0.0.7.0 (2026-12-15)
+- **Merge duplicates automatically** (owner, 2026-12-15: "need option to deduplicate or auto deduplicate for contacts
+  with same email or phone"; two contacts for one person, a vendor employee made by hand and one made by the email
+  channel, must become one the moment the email is typed on the first): a new Contact rule, off until switched on.
+  When a contact is created or its email or phone is written, every other active contact with the same email
+  (`email_normalized`) or the same phone (its digits; the last 10 of a US / Canadian number; under 7 digits never)
+  is merged into it at once, in the same transaction, by Odoo's merge engine: conversations and messages of the
+  Communication Flows, calendar events, invoices, work orders, chatter, attachments and every other link move. The
+  contact edited is kept; the other's details only fill its empty fields (each written in its chatter; a phone or
+  email it had its own of is noted, never lost silently). **Merge by**: email, phone or both (a site setting,
+  `mtbg_tours_crm_rules.merge_match`, on the rule's row and form).
+- **Never merged, flagged on Possible Duplicates with why** (new column "Why not merged"): a company with a person,
+  people working for different companies, a user's contact, contacts of different companies of the database, two
+  different emails, a person and their own contact person, anything Odoo's merge refuses. Addresses are never looked
+  at; a person's phone that is their company's own number is no match.
+- Each merge logged in the Changes tab ("Merged #12 Russell Potts into #7 Russell Potts (same email ...): 1 email
+  conversation, 3 messages, ...") and in the kept contact's chatter. A merge cannot be undone (Undo refuses it; the
+  run's Undo hidden); the dry run lists what would be merged.
+- **Deduplicate now** (the rule's row and form) and **Merge duplicates** (contacts picked in a list, Actions): a dry
+  run of every group of duplicates (of the contacts picked), then "Merge these now"; the contact kept is the most
+  complete (details filled, then with a company, then the oldest).
+- The Communication Flows untouched: after a merge their figures on the contact (feed counts, reply status) are
+  refreshed with their own methods, so the side panel and feed show the merged contact's messages at once.
+- Any merge (Odoo's dialog too): rows of a table with a unique key on the contact move one by one, so only the rows
+  that really clash are dropped (Odoo dropped them all, e.g. an opt-out of another channel).
+- Tests: `TestContactMerge`.
+
 ## 19.0.0.6.4 (2026-12-10)
 - **Vendors, vendor employees and company people are universal** (owner, 2026-12-10: they belong to the universal
   design, not to Tours): moved here from Tours Communications 0.9.57 and Tours Core 0.9.24, same names. A company's

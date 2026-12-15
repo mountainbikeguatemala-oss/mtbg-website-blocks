@@ -21,6 +21,9 @@ class MtbgCrmRule(models.Model):
             'days': self.days, 'model': self.model_name,
             'actions': [kinds.get(a.kind, '') for a in self.action_ids],
             'touched': self.touched_count, 'last_run': fields.Datetime.to_string(self.last_run) or '',
+            # 0.7.0: Merge duplicates automatically: what it merges by, and its Deduplicate now
+            'merges': self.code == 'merge_duplicates', 'merge_match': self.merge_match or 'both',
+            'merge_matches': self._fields['merge_match']._description_selection(self.env),
         }
 
     @api.model
@@ -39,7 +42,7 @@ class MtbgCrmRule(models.Model):
     def mtbg_save_crm_rule(self, rule_id, values):
         """Change a rule from the page: on/off, its days."""
         self._check_manager()
-        vals = {k: v for k, v in values.items() if k in ('enabled', 'days')}
+        vals = {k: v for k, v in values.items() if k in ('enabled', 'days', 'merge_match')}
         if 'days' in vals:
             vals['days'] = max(int(vals['days'] or 0), 0)
         self.sudo().browse(int(rule_id)).write(vals)
@@ -54,9 +57,22 @@ class MtbgCrmRule(models.Model):
             raise UserError(self.env._("This rule waits for its extension or its records' model."))
         run = rule._mtbg_run(rule._mtbg_dry_records(), 'dry', dry=True)
         result = {'checked': run.checked, 'matched': run.matched, 'changed': run.changed,
-                  'changes': [c._mtbg_page_change() for c in run.change_ids[:50]]}
+                  'changes': [c._mtbg_page_change() for c in run.change_ids[:50]],
+                  'can_merge': rule.code == 'merge_duplicates' and bool(run.change_ids.filtered(
+                      lambda c: c.kind == 'merge'))}
         run.unlink()
         return result
+
+    @api.model
+    def mtbg_crm_merge_now(self, rule_id):
+        """Deduplicate now (after its dry run): every group of duplicates merged; what was merged."""
+        self._check_manager()
+        rule = self.sudo().browse(int(rule_id))
+        if rule.code != 'merge_duplicates' or not rule.ready:
+            raise UserError(self.env._("Only \"Merge duplicates automatically\" merges contacts."))
+        run = rule._mtbg_run(self.env['res.partner'], 'manual')
+        return {'checked': run.checked, 'matched': run.matched, 'changed': run.changed, 'done': True,
+                'changes': [c._mtbg_page_change() for c in run.change_ids[:50]], 'can_merge': False}
 
     @api.model
     def mtbg_get_crm_changes(self, limit=200):
