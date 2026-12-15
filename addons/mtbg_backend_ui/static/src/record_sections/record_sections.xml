@@ -22,7 +22,8 @@
                     <div t-if="block.type === 'figures'" class="mtbg_rs_figures">
                         <div t-foreach="block.items" t-as="item" t-key="item_index" class="mtbg_rs_figure">
                             <div class="mtbg_rs_label" t-esc="item.label"/>
-                            <div t-attf-class="mtbg_rs_value is-{{item.level or 'plain'}}" t-esc="item.value"/>
+                            <a t-if="item.open" t-att-href="recordHref(item.open)" t-attf-class="mtbg_rs_value mtbg_rs_link is-{{item.level or 'plain'}}" t-on-click="(ev) => this.openCell(ev, item)" t-esc="item.value"/>
+                            <div t-else="" t-attf-class="mtbg_rs_value is-{{item.level or 'plain'}}" t-esc="item.value"/>
                         </div>
                     </div>
                     <!-- label / value pairs -->
@@ -31,6 +32,8 @@
                             <div class="mtbg_rs_fact">
                                 <dt class="mtbg_rs_label" t-esc="item.label"/>
                                 <dd><span t-if="item.level" t-attf-class="mtbg_rs_badge is-{{item.level}}" t-esc="item.value"/>
+                                    <a t-elif="item.open and item.value" t-att-href="recordHref(item.open)" class="mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, item)" t-esc="item.value"/>
+                                    <a t-elif="item.url and item.value" t-att-href="item.url" class="mtbg_rs_link" target="_blank" t-esc="item.value"/>
                                     <t t-else="" t-esc="item.value"/></dd>
                             </div>
                         </t>
@@ -49,6 +52,7 @@
                                     <td t-foreach="block.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
                                         <t t-set="c" t-value="cell(row[col.key])"/>
                                         <span t-if="col.kind === 'status' and c.text" t-attf-class="mtbg_rs_badge is-{{c.level or 'muted'}}" t-esc="c.text"/>
+                                        <a t-elif="c.open and c.text" t-att-href="recordHref(c.open)" class="mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, c)" t-esc="c.text"/>
                                         <a t-elif="c.url and c.text" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
                                         <t t-else="" t-esc="c.text"/>
                                     </td>
@@ -63,7 +67,9 @@
                             <div t-foreach="block.rows" t-as="row" t-key="row_index" class="mtbg_rs_tcard"
                                  t-att-class="{'is-open': row._open}" t-on-click="() => this.openRow(row)">
                                 <div class="mtbg_rs_tcard_head">
-                                    <span class="mtbg_rs_tcard_title" t-esc="cell(row[parts.head.key]).text"/>
+                                    <t t-set="hc" t-value="cell(row[parts.head.key])"/>
+                                    <a t-if="hc.open and hc.text" t-att-href="recordHref(hc.open)" class="mtbg_rs_tcard_title mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, hc)" t-esc="hc.text"/>
+                                    <span t-else="" class="mtbg_rs_tcard_title" t-esc="hc.text"/>
                                     <t t-if="parts.status">
                                         <t t-set="st" t-value="cell(row[parts.status.key])"/>
                                         <span t-if="st.text" t-attf-class="mtbg_rs_badge is-{{st.level or 'muted'}}" t-esc="st.text"/>
@@ -75,7 +81,8 @@
                                         <t t-if="c.text !== '' and c.text !== false">
                                             <dt t-esc="col.label"/>
                                             <dd t-attf-class="is-{{col.kind or 'text'}}">
-                                                <a t-if="c.url" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
+                                                <a t-if="c.open" t-att-href="recordHref(c.open)" class="mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, c)" t-esc="c.text"/>
+                                                <a t-elif="c.url" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
                                                 <t t-else="" t-esc="c.text"/></dd>
                                         </t>
                                     </t>

@@ -11,12 +11,20 @@ leads..., by extending ``_mtbg_sections_shown``.)
 
 Blocks (all values already formatted, as text):
 
-    figures    {items: [{label, value, level?}]}               big numbers in a row
-    facts      {items: [{label, value, level?}]}               label / value pairs (a level: drawn as a badge)
+    figures    {items: [{label, value, level?, open?}]}        big numbers in a row
+    facts      {items: [{label, value, level?, open?, url?}]}  label / value pairs (a level: drawn as a badge; ``open``
+                                                                / ``url``: the value is a link, e.g. the invoice number)
     table      {title?, columns: [{key, label, kind?: text / money / status, align?}], rows: [{key: text or
-                {text, level?, url?}, _open?: {model, id, view?}}], total?: {key: text}, empty?: text}   a row with
-                _open: clicked, its record opens in a dialog (its own form, ``view``: a view id); a cell with a
-                url: a link (tel:, mailto:, a page), clicked it does not open the row
+                {text, level?, url?, open?}, _open?: {model, id, view?, page?}}], total?: {key: text}, empty?: text,
+                summary?: true}   a row with _open: clicked, its record opens in a dialog (its own form, ``view``: a
+                view id; ``page``: as a page of its own, with the breadcrumbs, e.g. a work order or a company that
+                has a record page); a cell with a url: a link (tel:, mailto:, a page), with ``open`` ({model, id,
+                page?}): a link to that record (e.g. the company in an expense's Vendor column); a link clicked does
+                not open the row. ``summary``: the rows are lines of the record itself (e.g. its pay lines), not
+                records, nothing to open; a row with ``_own``: the same for that row (e.g. a site contact the record itself
+                keeps). Admin Look 19.0.0.5.1: every other row opens something
+
+    ``_mtbg_section_ref(record, page=False)`` gives the cell (or a fact's ``open``) linking a record, by its name.
     document   {url, title?}                                    a page framed (e.g. the invoice as the customer sees it)
     cards      {items: [{model, id, past?}], empty?: text}      record cards (each model's own card), a phone's width
                                                                 each, side by side; past: drawn greyer, after a
@@ -113,6 +121,17 @@ class MtbgSectionsMixin(models.AbstractModel):
     # Helpers for the extensions' values
     # ------------------------------------------------------------------
     @api.model
+    def _mtbg_section_ref(self, record, text=None, page=False):
+        """A cell linking ``record`` (a link opening it; ``page``: as a page of its own): ``{text, open}``; nothing
+        (an empty text) without a record."""
+        if not record:
+            return text or ''
+        record = record[:1]
+        target = {'model': record._name, 'id': record.id}
+        if page:
+            target['page'] = True
+        return {'text': text if text is not None else (record.display_name or ''), 'open': target}
+
     def _mtbg_section_money(self, amount, currency):
         from odoo.tools import format_amount
         return format_amount(self.env, amount or 0.0, currency) if currency else f"{amount or 0:.2f}"

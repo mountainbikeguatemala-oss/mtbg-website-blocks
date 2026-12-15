@@ -84,15 +84,36 @@ export class RecordSections extends Component {
         }
     }
 
-    /** A table row's record, in its own form (a dialog); the page reloads when it closes. */
+    /** A table row's record, in its own form (a dialog; the page reloads when it closes), or (``page``) as a page of
+     * its own, with the breadcrumbs. */
     async openRow(row) {
-        const open = row._open;
+        return this.openTarget(row._open);
+    }
+
+    async openTarget(open) {
         if (!open?.model || !open.id) {
+            return;
+        }
+        if (open.page) {
+            await this.action.doAction({ type: "ir.actions.act_window", res_model: open.model, res_id: open.id,
+                                         views: [[open.view || false, "form"]], target: "current" });
             return;
         }
         await this.action.doAction({ type: "ir.actions.act_window", res_model: open.model, res_id: open.id,
                                      views: [[open.view || false, "form"]], target: "new" },
                                    { onClose: (infos) => this.afterDialog(infos) });
+    }
+
+    /** A cell (or a fact) linking a record (``open``): that record, not the row's. */
+    openCell(ev, c) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        return this.openTarget(c.open);
+    }
+
+    /** The href of a link to a record (copied / opened in a new tab as the record's page). */
+    recordHref(open) {
+        return open?.model && open.id ? `/odoo/${open.model}/${open.id}` : "#";
     }
 
     /** A tile's record (``open``), in its own form (a dialog). */

@@ -378,10 +378,21 @@ export class OperationsCalendarController extends PanelCalendarController {
         super.setup();
         this.orm = useService("orm");
         this.opsState = useState({
-            view: VIEWS.includes(readKey(VIEW_KEY, "")) ? readKey(VIEW_KEY, "") : "calendar",
+            view: this.initialView(),
             folded: readKey(FOLD_KEY, "0") === "1",
             layersOpen: false,  // on a phone: the layers over the calendar
         });
+    }
+
+    /** The view this browser chose last; else, on a phone, the action's ``mtbg_phone_view`` (context: e.g. "list",
+     * a week's seven columns being too narrow there); else the calendar. */
+    initialView() {
+        const saved = readKey(VIEW_KEY, "");
+        if (VIEWS.includes(saved)) {
+            return saved;
+        }
+        const phone = this.props.context?.mtbg_phone_view;
+        return this.env.isSmall && VIEWS.includes(phone) ? phone : "calendar";
     }
 
     setView(view) {

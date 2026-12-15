@@ -91,3 +91,12 @@ class TestRecordSections(TransactionCase):
         self.assertEqual(self.record._mtbg_section_money(3, None), '3.00')
         self.assertEqual(self.record._mtbg_section_date(False), '')
         self.assertEqual(self.record._mtbg_section_choice(self.partner, 'type'), 'Contact')
+
+    def test_ref_helper(self):
+        """0.5.1: a cell linking a record (by its name; ``page``: as a page of its own)."""
+        ref = self.record._mtbg_section_ref(self.partner)
+        self.assertEqual(ref, {'text': self.partner.display_name,
+                               'open': {'model': 'res.partner', 'id': self.partner.id}})
+        self.assertTrue(self.record._mtbg_section_ref(self.partner, text="X", page=True)['open']['page'])
+        self.assertEqual(self.record._mtbg_section_ref(self.env['res.partner']), '')
+        self.assertEqual(self.record._mtbg_section_ref(self.env['res.partner'], text="none"), 'none')
