@@ -18,7 +18,7 @@ class TestContactMerge(TransactionCase):
         cls.rule = cls.Rule.search([('code', '=', 'merge_duplicates')])
         cls.admin = cls.env.ref('base.user_admin')
         cls.Partner = cls.env['res.partner']
-        cls.netfor = cls.Partner.create({'name': 'Netfor Merge Test', 'is_company': True})
+        cls.acme = cls.Partner.create({'name': 'Acme Merge Test', 'is_company': True})
 
     def _on(self, match='both'):
         self.env['ir.config_parameter'].sudo().set_param('mtbg_tours_crm_rules.merge_match', match)
@@ -43,32 +43,32 @@ class TestContactMerge(TransactionCase):
         self.assertEqual(self.rule.merge_match, 'both')
 
     def test_rule_off_nothing_happens(self):
-        a = self.Partner.create({'name': 'Off Merge', 'parent_id': self.netfor.id})
+        a = self.Partner.create({'name': 'Off Merge', 'parent_id': self.acme.id})
         b = self.Partner.create({'name': 'Off Merge', 'email': 'off@merge-test.example'})
         a.email = 'off@merge-test.example'
         self.assertTrue(a.exists() and b.exists(), "off: nothing merged")
 
-    # -- the Russell case --------------------------------------------------------------------------------------
+    # -- the Pat case --------------------------------------------------------------------------------------
 
-    def test_russell_email_written_merges_at_once(self):
+    def test_pat_email_written_merges_at_once(self):
         self._on()
-        a = self.Partner.create({'name': 'Russell Potts', 'parent_id': self.netfor.id, 'function': 'IT'})
-        b = self.Partner.create({'name': 'Russell Potts', 'email': 'rpotts@merge-test.example',
+        a = self.Partner.create({'name': 'Pat Doe', 'parent_id': self.acme.id, 'function': 'IT'})
+        b = self.Partner.create({'name': 'Pat Doe', 'email': 'pdoe@merge-test.example',
                                  'phone': '+1 317 555 0142'})
         self.assertTrue(b.exists(), "b alone: nothing to merge")
         note = b.message_post(body="Re: the quote", message_type='comment')
         b_id = b.id
-        a.write({'email': 'RPotts@merge-test.example'})
+        a.write({'email': 'PDoe@merge-test.example'})
         self.assertFalse(b.exists(), "b merged into a at once")
         self.assertEqual(note.res_id, a.id, "b's chatter is on a")
-        self.assertEqual(a.parent_id, self.netfor, "a keeps its company")
+        self.assertEqual(a.parent_id, self.acme, "a keeps its company")
         self.assertEqual(a.function, 'IT')
-        self.assertEqual(a.email, 'RPotts@merge-test.example', "a's own email stays")
+        self.assertEqual(a.email, 'PDoe@merge-test.example', "a's own email stays")
         self.assertEqual(a.phone, '+1 317 555 0142', "an empty detail filled from b")
         change = self._changes()
         self.assertEqual(len(change), 1)
         self.assertEqual(change.res_id, a.id)
-        self.assertIn('Merged #%s Russell Potts into #%s Russell Potts' % (b_id, a.id), change.note)
+        self.assertIn('Merged #%s Pat Doe into #%s Pat Doe' % (b_id, a.id), change.note)
         self.assertIn('cannot be undone', change.note)
         self.assertIn('chatter message', change.note)
         logged = a.message_ids.filtered(lambda m: 'Merged #%s' % b_id in (m.body or ''))
@@ -112,9 +112,9 @@ class TestContactMerge(TransactionCase):
 
     def test_company_line_is_not_a_match(self):
         self._on('phone')
-        self.netfor.phone = '+1 317 555 0100'
-        a = self.Partner.create({'name': 'Worker One', 'parent_id': self.netfor.id, 'phone': '+1 317 555 0100'})
-        b = self.Partner.create({'name': 'Worker Two', 'parent_id': self.netfor.id, 'phone': '+1 317 555 0100'})
+        self.acme.phone = '+1 317 555 0100'
+        a = self.Partner.create({'name': 'Worker One', 'parent_id': self.acme.id, 'phone': '+1 317 555 0100'})
+        b = self.Partner.create({'name': 'Worker Two', 'parent_id': self.acme.id, 'phone': '+1 317 555 0100'})
         self.assertTrue(a.exists() and b.exists(), "the office line is not the person's")
 
     # -- never merged: flagged ---------------------------------------------------------------------------------
@@ -132,7 +132,7 @@ class TestContactMerge(TransactionCase):
     def test_different_companies_flagged(self):
         self._on()
         other_co = self.Partner.create({'name': 'Other Co', 'is_company': True})
-        a = self.Partner.create({'name': 'Two Jobs', 'parent_id': self.netfor.id, 'email': 'jobs@merge-test.example'})
+        a = self.Partner.create({'name': 'Two Jobs', 'parent_id': self.acme.id, 'email': 'jobs@merge-test.example'})
         b = self.Partner.create({'name': 'Two Jobs', 'parent_id': other_co.id, 'email': 'jobs@merge-test.example'})
         self.assertTrue(a.exists() and b.exists())
         self.assertIn('different companies', self._flags(a, b).note)
@@ -180,7 +180,7 @@ class TestContactMerge(TransactionCase):
         by_phone = self.Partner.create({'name': 'B. Merge', 'phone': '317 555 0123'})
         tie_old = self.Partner.create({'name': 'Tie Merge', 'email': 'tie@merge-test.example'})
         tie_co = self.Partner.create({'name': 'Tie Merge', 'email': 'tie@merge-test.example',
-                                      'parent_id': self.netfor.id})
+                                      'parent_id': self.acme.id})
         action = self.rule.with_user(self.admin).action_mtbg_dedupe_now()
         run = self.env['mtbg.crm.rule.run'].browse(action['res_id'])
         self.assertTrue(run.dry_run)
@@ -233,15 +233,15 @@ class TestContactMerge(TransactionCase):
         if 'omni.conversation' not in self.env:
             self.skipTest("the Communication Flow Designer is not installed")
         self._on()
-        a = self.Partner.create({'name': 'Russell Feed', 'parent_id': self.netfor.id})
-        b = self.Partner.create({'name': 'Russell Feed', 'email': 'rfeed@merge-test.example'})
+        a = self.Partner.create({'name': 'Pat Feed', 'parent_id': self.acme.id})
+        b = self.Partner.create({'name': 'Pat Feed', 'email': 'rfeed@merge-test.example'})
         conversation = self.env['omni.conversation'].create({
             'name': 'Re: quote', 'channel': 'email', 'account_ref': 'info@merge-test.example',
             'external_id': '<thread-merge-test@example>', 'partner_id': b.id})
         Message = self.env['omni.message']
         for n in range(3):
             Message._omni_upsert(conversation, {'external_id': 'm%s' % n, 'direction': 'in', 'body': 'hello %s' % n,
-                                                'sent_at': '2026-12-01 10:0%s:00' % n, 'author_name': 'Russell'})
+                                                'sent_at': '2026-12-01 10:0%s:00' % n, 'author_name': 'Pat'})
         OptOut = self.env['cfd.opt.out']
         channels = [c for c, _l in OptOut._fields['channel']._description_selection(self.env)][:2]
         OptOut.create({'partner_id': b.id, 'channel': channels[0]})

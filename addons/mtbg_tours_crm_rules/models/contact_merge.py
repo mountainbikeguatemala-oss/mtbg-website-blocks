@@ -14,7 +14,7 @@ instantly and feed should be updated instantly with all communication from recor
   different companies, a contact of a user, contacts of different companies of the database (``company_id``), two
   contacts with two different emails, and anything Odoo's merge refuses. Addresses (invoice / delivery / other) are
   never looked at; a phone that is the person's company's own number is not a match.
-* **Logged**: each merge in the Changes tab ("Merged #12 Russell Potts into #7 Russell Potts (same email ...): 1 email
+* **Logged**: each merge in the Changes tab ("Merged #12 Pat Doe into #7 Pat Doe (same email ...): 1 email
   conversation, 3 messages...") and in the kept contact's chatter. A merge cannot be undone (the merged contact is
   deleted): the log line says so; the dry run lists what would be merged.
 * **Deduplicate now** (the rule's button, and "Merge duplicates" on contacts picked in a list): every group of

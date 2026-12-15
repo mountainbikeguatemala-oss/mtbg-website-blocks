@@ -44,14 +44,14 @@ class TestEmployeeType(TransactionCase):
             company = self.env['res.partner'].create({'name': 'Acme Field Services %s' % kind, 'is_company': True,
                                                       'mtbg_contact_type': kind})
             person = self.env['res.partner'].with_context(default_parent_id=company.id).create(
-                {'name': 'Russell', 'parent_id': company.id})
+                {'name': 'Pat', 'parent_id': company.id})
             self.assertEqual(person.mtbg_contact_type, 'vendor_employee')
             self.assertEqual(person.mtbg_works_for_id, company)
             self.assertEqual(person.parent_id, company)
 
     def test_works_for_any_company(self):
         lead_co = self.env['res.partner'].create({'name': 'Acme Field Services', 'is_company': True, 'mtbg_contact_type': 'lead'})
-        person = self.env['res.partner'].create({'name': 'Russell'})
+        person = self.env['res.partner'].create({'name': 'Pat'})
         domain = self.env['res.partner']._fields['mtbg_works_for_id'].domain
         self.assertNotIn('mtbg_contact_type', domain)
         person.write({'mtbg_contact_type': 'vendor_employee', 'mtbg_works_for_id': lead_co.id})
@@ -59,7 +59,7 @@ class TestEmployeeType(TransactionCase):
 
     def test_made_vendor_employee_under_a_company(self):
         company = self.env['res.partner'].create({'name': 'Acme Field Services', 'is_company': True, 'mtbg_contact_type': 'lead'})
-        person = self.env['res.partner'].create({'name': 'Russell'})
+        person = self.env['res.partner'].create({'name': 'Pat'})
         super(type(person), person).write({'parent_id': company.id})
         person.write({'mtbg_contact_type': 'vendor_employee'})
         self.assertEqual(person.mtbg_works_for_id, company)
@@ -67,16 +67,22 @@ class TestEmployeeType(TransactionCase):
     def test_vendor_employee_moved_works_for_new_company(self):
         first = self.env['res.partner'].create({'name': 'A Co', 'is_company': True})
         second = self.env['res.partner'].create({'name': 'B Co', 'is_company': True})
-        person = self.env['res.partner'].create({'name': 'Russell', 'parent_id': first.id})
+        person = self.env['res.partner'].create({'name': 'Pat', 'parent_id': first.id})
         person.write({'parent_id': second.id})
         self.assertEqual((person.mtbg_works_for_id, person.parent_id), (second, second))
 
-    def test_moving_a_person_under_a_company_sets_the_type(self):
+    def test_moving_a_person_under_a_company_makes_them_its_employee(self):
         company = self.env['res.partner'].create({'name': 'Staff Co', 'is_company': True,
                                                   'mtbg_contact_type': 'staff'})
-        person = self.env['res.partner'].create({'name': 'Luis'})
+        person = self.env['res.partner'].create({'name': 'Luis', 'mtbg_contact_type': 'client'})
         person.write({'parent_id': company.id})
-        self.assertEqual(person.mtbg_contact_type, 'staff')
+        self.assertEqual((person.mtbg_contact_type, person.mtbg_works_for_id), ('vendor_employee', company))
+
+    def test_type_set_by_hand_on_a_person_with_a_company(self):
+        company = self.env['res.partner'].create({'name': 'Staff Co', 'is_company': True})
+        person = self.env['res.partner'].create({'name': 'Luis', 'parent_id': company.id})
+        person.mtbg_contact_type = 'client'
+        self.assertEqual(person.mtbg_contact_type, 'vendor_employee')
 
     def test_vendor_employee_is_a_person(self):
         company = self.env['res.partner'].create({'name': 'Vendor Co', 'is_company': True, 'mtbg_contact_type': 'vendor'})
@@ -116,3 +122,42 @@ class TestVendorEmployee(TransactionCase):
         for name in ('field_res_partner__mtbg_works_for_id', 'selection__res_partner__mtbg_contact_type__vendor_employee',
                      'view_partner_form_company_people_mtbg'):
             self.assertTrue(data.search_count([('module', '=', 'mtbg_tours_crm_rules'), ('name', '=', name)]), name)
+
+
+@tagged('post_install', '-at_install')
+class TestOneCompanyField(TransactionCase):
+    """0.7.2: a vendor employee's Company is who they work for: one field."""
+
+    def setUp(self):
+        super().setUp()
+        self.first = self.env['res.partner'].create({'name': 'Acme Field Services', 'is_company': True,
+                                                     'mtbg_contact_type': 'lead'})
+        self.second = self.env['res.partner'].create({'name': 'Beta Installs', 'is_company': True})
+
+    def test_company_is_works_for(self):
+        person = self.env['res.partner'].create({'name': 'Pat', 'mtbg_contact_type': 'vendor_employee',
+                                                 'parent_id': self.first.id})
+        self.assertEqual(person.mtbg_works_for_id, self.first)
+        person.parent_id = self.second
+        self.assertEqual(person.mtbg_works_for_id, self.second)
+
+    def test_writing_works_for_sets_the_company(self):
+        person = self.env['res.partner'].create({'name': 'Pat', 'parent_id': self.first.id})
+        person.mtbg_works_for_id = self.second
+        self.assertEqual(person.parent_id, self.second)
+
+    def test_typed_vendor_employee_on_a_person_with_a_company(self):
+        person = self.env['res.partner'].create({'name': 'Pat'})
+        person.parent_id = self.first
+        person.mtbg_contact_type = 'vendor_employee'
+        self.assertEqual(person.mtbg_works_for_id, self.first)
+
+    def test_vendor_employee_without_company_refused(self):
+        with self.assertRaises(ValidationError):
+            self.env['res.partner'].create({'name': 'Pat', 'mtbg_contact_type': 'vendor_employee'})
+
+    def test_form_has_one_company_field(self):
+        arch, _view = self.env['res.partner']._get_view(view_type='form')
+        self.assertFalse(arch.xpath("//field[@name='mtbg_works_for_id'][not(@invisible='1') and not(@invisible='True')]"))
+        company = arch.xpath("//field[@name='parent_id']")[0]
+        self.assertIn('vendor_employee', company.get('required', ''))

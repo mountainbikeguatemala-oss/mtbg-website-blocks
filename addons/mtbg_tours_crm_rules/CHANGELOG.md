@@ -1,5 +1,17 @@
 # Changelog
 
+## 19.0.0.7.2 (2026-12-15)
+- **One company field** (owner, 2026-12-15: "If a contact is a vendor employee it should automatically assign them
+  to the company it is ridiculous that the record has two fields for company"): a vendor employee's **Company** is
+  who they work for. 'Works for' is no longer on Odoo's contact form; it stays as the same value (set from the
+  Company; writing it sets the Company) for code and searches. Company is required for a vendor employee.
+- **A person with a company is that company's vendor employee** (owner, 2026-12-15: "if the record has a company
+  they are vendor employees for that same company"): made under a company, moved under one, or already under one
+  (the update changes every existing one). This replaces "a person moved under a company takes its contact type".
+- The update moves a vendor employee whose Works for differed from their Company to the Works for company, then
+  sets Works for from the Company for everyone.
+- Tests and texts use made-up names.
+
 ## 19.0.0.7.1 (2026-12-15)
 - A person created from a company's page (any company, whatever its contact type) is a **Vendor employee** who
   works for that company (owner, 2026-12-15: "any contact created from a company page should automatically be a
@@ -24,7 +36,7 @@
   people working for different companies, a user's contact, contacts of different companies of the database, two
   different emails, a person and their own contact person, anything Odoo's merge refuses. Addresses are never looked
   at; a person's phone that is their company's own number is no match.
-- Each merge logged in the Changes tab ("Merged #12 Russell Potts into #7 Russell Potts (same email ...): 1 email
+- Each merge logged in the Changes tab ("Merged #12 Pat Doe into #7 Pat Doe (same email ...): 1 email
   conversation, 3 messages, ...") and in the kept contact's chatter. A merge cannot be undone (Undo refuses it; the
   run's Undo hidden); the dry run lists what would be merged.
 - **Deduplicate now** (the rule's row and form) and **Merge duplicates** (contacts picked in a list, Actions): a dry
