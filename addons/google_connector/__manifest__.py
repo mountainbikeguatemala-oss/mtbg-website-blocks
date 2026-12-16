@@ -1,6 +1,6 @@
 {
     "name": "Google Connector",
-    "version": "19.0.1.8.1",
+    "version": "19.0.1.8.2",
     "category": "Productivity/Connectors",
     "summary": "One Google login for every Google app (Gmail, Voice, Calendar, Contacts, Maps): setup wizard, switches, "
                "shared client with limits and retries, sync log; Google Calendar and Google Contacts copies "

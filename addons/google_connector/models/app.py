@@ -1,8 +1,12 @@
 """One Google app of the connector (Gmail, Voice, Calendar, Maps...): declared by its module
 (google.connector._google_app_specs), switched on here, with or without writes, on one Google account."""
 import json
+import logging
 
 from odoo import _, api, fields, models
+from odoo.modules import module as odoo_module
+
+_logger = logging.getLogger(__name__)
 
 
 class GoogleConnectorApp(models.Model):
@@ -100,17 +104,40 @@ class GoogleConnectorApp(models.Model):
             [("state", "=", "connected")], limit=1)
 
     def _google_count_call(self, per_day):
-        """One more call today: False when the day's limit is reached."""
+        """One more call today: False when the day's limit is reached.
+
+        The count is one atomic UPDATE on its own short cursor (READ COMMITTED, committed at once), never in the
+        caller's transaction: two Google jobs counting at the same time on the shared row made the caller's
+        transaction fail with "could not serialize access due to concurrent update" and rolled back its whole
+        run. The counter never fails the caller: when it cannot be written (lock held, database busy), the call
+        is allowed and only logged. In tests the test cursor is used (no second cursor)."""
         self.ensure_one()
         today = fields.Date.context_today(self)
-        app = self.sudo()
-        count = app.calls_today + 1 if app.calls_day == today else 1
-        if count > per_day:
-            return False
-        self.env.cr.execute("UPDATE google_connector_app SET calls_day = %s, calls_today = %s WHERE id = %s",
-                            (today, count, app.id))
-        app.invalidate_recordset(["calls_day", "calls_today"])
-        return True
+        query = """UPDATE google_connector_app
+                      SET calls_today = CASE WHEN calls_day = %(day)s THEN calls_today + 1 ELSE 1 END,
+                          calls_day = %(day)s
+                    WHERE id = %(id)s AND (calls_day IS DISTINCT FROM %(day)s OR calls_today < %(limit)s)
+                RETURNING calls_today"""
+        args = {"day": today, "id": self.id, "limit": per_day}
+        try:
+            if odoo_module.current_test:
+                with self.env.cr.savepoint():
+                    self.env.cr.execute(query, args)
+                    counted = bool(self.env.cr.fetchall())
+            else:
+                with self.env.registry.cursor() as cr:
+                    cr.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                    cr.execute("SET LOCAL lock_timeout = '2s'")
+                    cr.execute(query, args)
+                    counted = bool(cr.fetchall())
+        except Exception as error:  # noqa: BLE001 - the counter never stops the caller's work
+            _logger.debug("Google call counter of app %s not written: %s", self.id, error)
+            return True
+        finally:
+            self.invalidate_recordset(["calls_day", "calls_today"])
+        if not counted and not self.sudo().exists():
+            return True
+        return counted
 
     def action_open_settings(self, index=None):
         """The card's settings; ``index``: its extra link of that position (more_settings)."""

@@ -129,6 +129,33 @@ class TestGoogleConnector(TransactionCase):
         self.cal.calls_today = 7
         self.assertFalse(self.cal._google_count_call(7), "the day's limit")
 
+    def test_call_counter_never_fails_the_caller(self):
+        """The day's count is one atomic UPDATE outside the caller's transaction; a counter that cannot be
+        written (e.g. another Google job counting on the same row) never fails or rolls back the caller."""
+        from psycopg2 import errors
+        from odoo.modules import module as odoo_module
+        from odoo import fields
+        today = fields.Date.context_today(self.cal)
+        self.env.cr.execute("UPDATE google_connector_app SET calls_day = %s, calls_today = 41 WHERE id = %s",
+                            (fields.Date.subtract(today, days=1), self.cal.id))
+        self.cal.invalidate_recordset()
+        self.assertTrue(self.cal._google_count_call(3))
+        self.assertEqual((self.cal.calls_day, self.cal.calls_today), (today, 1), "a new day starts at 1")
+        self.assertTrue(self.cal._google_count_call(3))
+        self.assertTrue(self.cal._google_count_call(3))
+        self.assertFalse(self.cal._google_count_call(3), "the day's limit")
+        self.assertEqual(self.cal.calls_today, 3, "a refused call is not counted")
+
+        def busy(*args, **kwargs):
+            raise errors.SerializationFailure("could not serialize access due to concurrent update")
+        partner = self.env["res.partner"].create({"name": "Counter Caller"})
+        with patch.object(odoo_module, "current_test", False), \
+                patch.object(type(self.env.registry), "cursor", side_effect=busy):
+            self.assertTrue(self.cal._google_count_call(10), "a counter that cannot be written allows the call")
+        self.env.cr.execute("SELECT 1")
+        self.assertTrue(partner.exists(), "the caller's work is kept")
+        self.assertEqual(self.cal.calls_today, 3)
+
     def test_consent_and_sign_in(self):
         self.cal.on = True
         url = self.G.consent_url(self.account)

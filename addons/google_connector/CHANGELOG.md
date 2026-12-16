@@ -2,6 +2,10 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'google_connector-*'`.
 
+## 19.0.1.8.2 · 2026-12-16
+
+- **The Google call counter never fails a job any more.** Two Google jobs counting their calls at the same time on the same app row (e.g. "Gmail: read new mail" and "Google Voice: read new texts...") failed with "could not serialize access due to concurrent update" and the whole run was rolled back (a few percent of the Gmail runs since 2026-12-15, a few Voice runs too). The day's count is now one atomic `UPDATE ... RETURNING` (new day = 1, else +1, refused at the day's limit) on its own short cursor (read committed, 2 s lock timeout, committed at once), never in the job's transaction. A count that cannot be written allows the call and is only logged (debug). The daily limit works as before. In tests the test cursor is used.
+
 ## 19.0.1.8.1 · 2026-12-15
 
 - **Google Calendar is a copy to Google only: Odoo is the master** (owner, 2026-12-15: "Odoo is master record no two way sync"), like Google Contacts. The card says "Copy to Google (Odoo is the master)"; its settings link is "Copy to Google".
