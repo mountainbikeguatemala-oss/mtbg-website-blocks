@@ -38,6 +38,16 @@ TIMEOUT = 30
 RETRIES = 3
 RATE_LIMIT = 90
 _sleep = time.sleep  # tests replace it
+
+
+def _daily_limit(res):
+    """A 429 for the day's limit (Zoho code 45), not the per-minute one."""
+    try:
+        return str((res.json() or {}).get('code')) == '45'
+    except ValueError:
+        return False
+
+
 _calls = collections.defaultdict(collections.deque)  # (db, app) -> times of the last minute's calls
 _lock = threading.Lock()
 
@@ -273,6 +283,8 @@ class Zoho:
                 self._log(method, path, 0, False, f"{e}", started, record)
                 raise ZohoError(f"{self.spec['label']} {method} {path} failed: {e}") from e
             retry = status == 429 or (status >= 500 and method == 'GET')
+            if status == 429 and _daily_limit(res):
+                retry = False  # the organization's calls for the day are used up: waiting seconds won't help
             if retry and attempt < RETRIES:
                 try:
                     wait = float(res.headers.get('Retry-After') or 0)

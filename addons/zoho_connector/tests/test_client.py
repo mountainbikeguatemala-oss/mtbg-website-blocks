@@ -111,6 +111,15 @@ class TestZohoClient(ZohoCase):
             books.request('POST', 'projects', json={})
         self.assertEqual(req.call_count, 1, "a write is never sent twice")
 
+    def test_daily_limit_not_retried(self):
+        self.switch('books')
+        books = Zoho(self.env, 'books')
+        spent = answer(429, {'code': 45, 'message': 'exceeded the maximum call rate limit of 10,000'})
+        with patch.object(zoho_client.requests, 'request', side_effect=[spent]) as req, \
+                self.assertRaisesRegex(ZohoError, '10,000'):
+            books.request('GET', 'bills')
+        self.assertEqual(req.call_count, 1, "the day's calls are used up: no retry")
+
     def test_pacing(self):
         self.env['ir.config_parameter'].set_param('mtbg_tours.zoho_rate_limit', '2')
         books = Zoho(self.env, 'books')

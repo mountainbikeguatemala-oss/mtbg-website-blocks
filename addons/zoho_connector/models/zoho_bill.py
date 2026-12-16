@@ -2,7 +2,10 @@
 
 * **Synced:** each vendor contact with a Zoho Books vendor (``mtbg_zoho_vendor_id``) has its bills read from Zoho
   Books (GET bills?vendor_id=...), paged, and kept here by the bill's id: a new bill is added, a changed one updated.
-  The hourly cron does every vendor; ``mtbg_sync_vendor`` does one (the company page can call it).
+  The hourly cron reads the organization's bills in one list, newest change first, and stops at the last run's
+  newest change (``zoho_connector.bills_synced_to``): a few calls an hour, whatever the number of vendors (0.3.8;
+  before, one call per vendor every hour used up the organization's 10,000 calls a day). ``mtbg_sync_vendor`` does
+  one vendor (the company page can call it).
 * **Read:** the company feed reads these copies, so the page works while Zoho is down (the last sync's copies show).
 * **Errors:** a Zoho error is logged and the next run tries again; nothing is deleted here (a bill deleted in Zoho
   stays until it is removed from the list by hand).
@@ -17,6 +20,7 @@ _logger = logging.getLogger(__name__)
 
 PER_PAGE = 200
 MAX_PAGES = 50
+CURSOR_PARAM = 'zoho_connector.bills_synced_to'
 
 
 class MtbgZohoBill(models.Model):
@@ -81,10 +85,43 @@ class MtbgZohoBill(models.Model):
 
     @api.model
     def _cron_sync_bills(self):
-        """Hourly: every vendor's bills (a Zoho error for one vendor is logged; the others go on)."""
-        partners = self.env['res.partner'].sudo().search([('mtbg_zoho_vendor_id', '!=', False)])
-        for partner in partners:
-            try:
-                self.mtbg_sync_vendor(partner)
-            except ZohoError as error:
-                _logger.warning("Zoho Books bills of %s not synced: %s", partner.display_name, error)
+        """Hourly: the bills changed since the last run, in one list for the whole organization (newest change
+        first), each kept on its vendor's contact. A Zoho error stops the run (logged); the next run tries again."""
+        icp = self.env['ir.config_parameter'].sudo()
+        since = icp.get_param(CURSOR_PARAM) or ''
+        vendors = {}
+        for partner in self.env['res.partner'].sudo().search([('mtbg_zoho_vendor_id', '!=', False)]):
+            vendors.setdefault(str(partner.mtbg_zoho_vendor_id), partner)
+        books = Zoho(self.env, 'books')
+        bills = self.sudo()
+        newest, read = since, 0
+        try:
+            for page in range(1, MAX_PAGES + 1):
+                body = books.request('GET', 'bills', params={
+                    'sort_column': 'last_modified_time', 'sort_order': 'D', 'page': page, 'per_page': PER_PAGE})
+                done = False
+                for bill in body.get('bills') or []:
+                    changed = bill.get('last_modified_time') or ''
+                    if since and changed and changed <= since:
+                        done = True
+                        break
+                    if changed > newest:
+                        newest = changed
+                    partner = vendors.get(str(bill.get('vendor_id') or ''))
+                    if not partner or not bill.get('bill_id'):
+                        continue
+                    vals = self._mtbg_vals(partner, bill)
+                    existing = bills.search([('zoho_id', '=', vals['zoho_id'])], limit=1)
+                    if existing:
+                        existing.write(vals)
+                    else:
+                        bills.create(vals)
+                    read += 1
+                if done or not (body.get('page_context') or {}).get('has_more_page'):
+                    break
+        except ZohoError as error:
+            _logger.warning("Zoho Books bills not synced: %s", error)
+            return read
+        if newest and newest != since:
+            icp.set_param(CURSOR_PARAM, newest)
+        return read
