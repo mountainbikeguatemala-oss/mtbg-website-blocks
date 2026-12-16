@@ -17,12 +17,16 @@ Calls are paced (``mtbg_tours.zoho_rate_limit`` per minute and app, default 90: 
 with a growing wait when Zoho says "too many requests" (any call) or fails on its side (GET only: a write is never
 sent twice).
 
-A 429 for the day's limit (Zoho code 45) stops the app's calls for an hour (``BLOCK_SECONDS``): every later
-request of that app raises ``ZohoLimitReached`` without calling Zoho until ``zoho_connector.<app>_blocked_until``
-(UTC, a system parameter, so every worker sees it; also kept in this process, as the transaction that set it may
-not see its own parameter). An hour, not "until midnight": Zoho's day may not be ours, and one call an hour once the
-hour is over costs at most 24 calls a day. A call made by the linked site (``_via_request``) is checked there; the day's
-limit it answers blocks this site too (0.3.12).
+A 429 for the day's limit (Zoho code 45) stops the app's calls until the organization's day starts again (0.3.13,
+owner 2026-12-16): the next midnight in the organization's time zone (``zoho_connector.<app>_day_tz``, default
+America/Guatemala; Zoho Books' day verified to start at 06:00 UTC), plus a minute. Every later request of that app
+raises ``ZohoLimitReached`` without calling Zoho until ``zoho_connector.<app>_blocked_until`` (Unix seconds, a system
+parameter, so every worker sees it; also kept in this process, as the transaction that set it may not see its own
+parameter). Before 0.3.13 the block lasted an hour, so each hour one job's call was refused and blocked again, and staff
+saw a "no call before" that moved every hour. A limit answered in the first hour after midnight blocks for an hour only
+(Zoho's day may not have turned yet). The site's Zoho jobs are triggered for the moment the block ends, so what waits is
+sent right after the reset. A call made by the linked site (``_via_request``) is checked there; the day's limit it
+answers blocks this site too (0.3.12), until the time it says.
 
 Zoho not answering (0.3.12, owner 2026-12-16: "the Zoho API call never stops the system from operating ever again"):
 the day's limit, any other 429, a 5xx, a timeout or no network, the OAuth server not answering, the linked site not
@@ -41,6 +45,8 @@ import re
 import logging
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -53,8 +59,12 @@ _logger = logging.getLogger(__name__)
 TIMEOUT = 30
 RETRIES = 3
 RATE_LIMIT = 90
-BLOCK_SECONDS = 3600  # the day's calls used up: no call to that app for an hour, then one call to check again
+BLOCK_SECONDS = 3600  # 0.3.13: only a limit answered in the first hour after midnight (the day not turned yet)
 BLOCKED_PARAM = 'zoho_connector.%s_blocked_until'
+# 0.3.13: the day's calls used up: no call to that app until the next midnight in the organization's time zone
+DAY_TZ_PARAM = 'zoho_connector.%s_day_tz'
+DAY_TZ_DEFAULT = 'America/Guatemala'
+RESET_MARGIN = 60  # a minute after midnight, so the first call is on the new day
 _sleep = time.sleep  # tests replace it
 _blocked = {}  # (db, app) -> time.time() until which the app is not called (this process)
 
@@ -65,6 +75,52 @@ def _daily_limit(res):
         return str((res.json() or {}).get('code')) == '45'
     except ValueError:
         return False
+
+
+def day_zone(icp, app='books'):
+    """(ZoneInfo, name) of the time zone in which ``app``'s day of calls starts (``zoho_connector.<app>_day_tz``)."""
+    name = (icp.get_param(DAY_TZ_PARAM % app) or '').strip() or DAY_TZ_DEFAULT
+    try:
+        return ZoneInfo(name), name
+    except Exception:  # noqa: BLE001 - an unknown zone: the default
+        _logger.warning("Unknown Zoho day time zone %r: %s used", name, DAY_TZ_DEFAULT)
+        return ZoneInfo(DAY_TZ_DEFAULT), DAY_TZ_DEFAULT
+
+
+def zone_place(name):
+    """'America/Guatemala' -> 'Guatemala' (how staff read the zone)."""
+    return name.rsplit('/', 1)[-1].replace('_', ' ')
+
+
+def next_reset(zone, now=None):
+    """Unix seconds when the day's calls come back: the next midnight in ``zone`` plus ``RESET_MARGIN``; a limit
+    answered in the first hour after midnight: an hour from ``now`` (Zoho's day may not have turned yet)."""
+    now = time.time() if now is None else now
+    local = datetime.fromtimestamp(now, zone)
+    midnight = datetime(local.year, local.month, local.day, tzinfo=zone)
+    if now - midnight.timestamp() < BLOCK_SECONDS:
+        return now + BLOCK_SECONDS
+    tomorrow = (midnight + timedelta(days=1)).date()
+    return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=zone).timestamp() + RESET_MARGIN
+
+
+def limit_text(label, place):
+    """What staff read while the day's calls are used up."""
+    owner = f"{label}'" if label.endswith('s') else f"{label}'s"
+    return f"{owner} daily limit is used up; it will be sent after midnight ({place} time)"
+
+
+def wake_zoho_jobs(env, until):
+    """The site's Zoho jobs (scheduled actions whose name, model or code says Zoho) triggered for ``until`` (Unix seconds): what
+    waits for the day's calls is sent right after the reset, not up to an hour later."""
+    at = datetime.fromtimestamp(until, timezone.utc).replace(tzinfo=None) + timedelta(seconds=5)
+    try:
+        crons = env['ir.cron'].sudo().search([('active', '=', True), '|', '|', ('code', 'ilike', 'zoho'),
+                                              ('model_id.model', 'ilike', 'zoho'), ('cron_name', 'ilike', 'zoho')])
+        for cron in crons:
+            cron._trigger(at)
+    except Exception as e:  # noqa: BLE001 - they still run at their own time
+        _logger.warning("Zoho jobs not triggered for the reset: %s", e)
 
 
 _calls = collections.defaultdict(collections.deque)  # (db, app) -> times of the last minute's calls
@@ -153,7 +209,7 @@ class ZohoUnavailable(ZohoError):
 
 
 # text of the errors that are Zoho not answering, for an error kept as text (a reference's) or raised by older code
-UNAVAILABLE_MARKERS = ("the day's calls are used up", 'daily call limit', ' 429 ', 'exceeded the maximum call rate',
+UNAVAILABLE_MARKERS = ("the day's calls are used up", 'daily call limit', 'daily limit is used up', ' 429 ', 'exceeded the maximum call rate',
                        'could not be reached', ' failed: ', 'OAuth request failed', 'did not answer')
 
 
@@ -170,7 +226,7 @@ def unavailable(error):
     return any(marker in text for marker in UNAVAILABLE_MARKERS) or bool(re.search(r': 5\d\d ', text))
 
 
-LIMIT_MARKERS = ("the day's calls are used up", 'daily call limit', ' 429 ', 'exceeded the maximum call rate')
+LIMIT_MARKERS = ("the day's calls are used up", 'daily call limit', 'daily limit is used up', ' 429 ', 'exceeded the maximum call rate')
 
 
 def limited(error):
@@ -323,14 +379,17 @@ class Zoho:
     def _check_blocked(self, method, path):
         until = self._blocked_until()
         if until:
-            when = time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(until))
-            raise ZohoLimitReached(f"{self.spec['label']}: the day's calls are used up; {method} {path} not sent "
-                                   f"(no call before {when})")
+            zone, name = day_zone(self.icp, self.app)
+            when = datetime.fromtimestamp(until, zone).strftime('%Y-%m-%d %H:%M')
+            what = f"{method} {path} not sent; " if method else ''
+            raise ZohoLimitReached(f"{limit_text(self.spec['label'], zone_place(name))}: {what}no call before "
+                                   f"{when} ({zone_place(name)} time)")
 
     def _block(self, until=None):
-        """The day's limit reached: this app is not called for ``BLOCK_SECONDS`` (or until ``until``, the linked
-        site's block). The parameter is written on a cursor of its own, so a rolled-back sync keeps it."""
-        until = until or time.time() + BLOCK_SECONDS
+        """The day's limit reached: this app is not called until its day starts again (``next_reset``: the next
+        midnight in its time zone), or until ``until`` (the linked site's block). The parameter is written on a cursor
+        of its own, so a rolled-back sync keeps it; the Zoho jobs are triggered for that moment."""
+        until = until or next_reset(day_zone(self.icp, self.app)[0])
         _blocked[(self.env.cr.dbname, self.app)] = until
         key, value = BLOCKED_PARAM % self.app, str(int(until))
         _logger.warning("%s: the day's calls are used up; no call before %s UTC", self.spec['label'],
@@ -338,9 +397,12 @@ class Zoho:
         try:
             if odoo.modules.module.current_test:
                 self.icp.set_param(key, value)
+                wake_zoho_jobs(self.env, until)
                 return
             with self.env.registry.cursor() as cr:
-                api.Environment(cr, SUPERUSER_ID, {})['ir.config_parameter'].set_param(key, value)
+                env = api.Environment(cr, SUPERUSER_ID, {})
+                env['ir.config_parameter'].set_param(key, value)
+                wake_zoho_jobs(env, until)
         except Exception as e:  # the process still remembers it
             _logger.warning("Zoho block not saved (%s): %s", e, key)
 
@@ -444,7 +506,8 @@ class Zoho:
                 raise ZohoScopeError(error)
             # 0.3.12: the day's limit there blocks this site too (its runs stop at once instead of asking for each
             # record); a linked site before Site Link Connector 0.2.10 says it in the text only
-            if answer.get('limit') or "the day's calls are used up" in error or ': 429 45 ' in error:
+            if answer.get('limit') or "the day's calls are used up" in error or 'daily limit is used up' in error \
+                    or ': 429 45 ' in error:
                 try:
                     until = float(answer.get('until') or 0) or None
                 except (TypeError, ValueError):

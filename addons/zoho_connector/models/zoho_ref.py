@@ -10,7 +10,7 @@ Each extension using the connector keeps its own kinds here (e.g. books/project 
 vendor contact, shifts/time_entry for a time entry); the connector knows none of them.
 """
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import psycopg2
 
@@ -20,6 +20,12 @@ from odoo.exceptions import UserError
 REF_STATES = [('waiting', 'Waiting'), ('done', 'Synced'), ('error', 'Error'), ('skipped', 'Skipped')]
 SYSTEMS = [('books', 'Zoho Books'), ('expense', 'Zoho Expense'), ('shifts', 'Zoho Shifts'), ('crm', 'Zoho CRM (history)')]
 RETRY_MAX_HOURS = 24  # an error is retried after 1, 2, 4… hours, at most a day apart (owner: no one has to press Retry)
+# 0.3.13 (owner 2026-12-16): Zoho refusing the data (a 4xx that is not the login nor a limit: a contact of the wrong
+# type, an amount over the balance...) gets the same answer every time: after RETRY_MAX_TRIES refusals in a row it is
+# no longer tried by itself (parked: its next retry never comes) and its note says a person is needed; Retry (or the
+# extension's own Send button) tries it again, counted from zero. Zoho not answering keeps its growing wait.
+RETRY_MAX_TRIES = 6
+PARKED_UNTIL = datetime(9999, 12, 31)  # the same "never by itself" as Zoho Books staff expenses' (0.7.27)
 
 
 _logger = logging.getLogger(__name__)
@@ -92,8 +98,7 @@ class MtbgZohoRef(models.Model):
                 vals['error'] = self._mtbg_waiting_note(system, vals['error'])
         if vals.get('state') == 'error':  # tried again by itself, later each time
             count = (ref.retry_count or 0) + 1
-            vals.update(retry_count=count, retry_after=fields.Datetime.now()
-                        + timedelta(hours=min(2 ** (count - 1), RETRY_MAX_HOURS)))
+            vals.update(self._mtbg_backoff(system, count, vals.get('error') or ref.error))
         elif 'state' in vals:
             vals.update(retry_count=0, retry_after=False)
         if vals.get('state') == 'done':
@@ -122,6 +127,29 @@ class MtbgZohoRef(models.Model):
         return noted._mtbg_set(record, system, kind, state='error', error=str(error)[:500], **vals)
 
     @api.model
+    def _mtbg_backoff(self, system, count, error):
+        """The retry values of the ``count``-th error in a row: the next try after 1, 2, 4… hours (at most a day);
+        0.3.13: Zoho refusing the data ``RETRY_MAX_TRIES`` times in a row parks it for a person (Zoho not answering
+        never does: it keeps its growing wait)."""
+        from ..services.client import unavailable
+        vals = {'retry_count': count,
+                'retry_after': fields.Datetime.now() + timedelta(hours=min(2 ** (count - 1), RETRY_MAX_HOURS))}
+        if count >= RETRY_MAX_TRIES and error and not unavailable(error):
+            vals['retry_after'] = PARKED_UNTIL
+            vals['error'] = self._mtbg_needs_person_note(system, count, error)
+        return vals
+
+    @api.model
+    def _mtbg_needs_person_note(self, system, count, error):
+        """The note of a reference parked after Zoho refused it ``count`` times in a row."""
+        error = str(error)
+        if error.startswith(_("Needs a person:")):
+            return error[:500]
+        label = dict(SYSTEMS).get(system) or 'Zoho'
+        return _("Needs a person: %(app)s refused it %(count)s times in a row, so it is no longer sent by itself. "
+                 "Fix the cause, then Retry. %(why)s", app=label, count=count, why=error)[:500]
+
+    @api.model
     def _mtbg_waiting_note(self, system, error):
         """The note of a reference waiting for Zoho to answer again."""
         label = dict(SYSTEMS).get(system) or 'Zoho'
@@ -137,9 +165,8 @@ class MtbgZohoRef(models.Model):
                            'retry_after': False})
                 continue
             count = (ref.retry_count or 0) + 1
-            ref.write({'state': 'error', 'retry_count': count,
-                       'error': ref._mtbg_waiting_note(ref.system, error) if unavailable(error) else str(error)[:500],
-                       'retry_after': fields.Datetime.now() + timedelta(hours=min(2 ** (count - 1), RETRY_MAX_HOURS))})
+            text = ref._mtbg_waiting_note(ref.system, error) if unavailable(error) else str(error)[:500]
+            ref.write(dict({'state': 'error', 'error': text}, **ref._mtbg_backoff(ref.system, count, text)))
         return self
 
     def _mtbg_note_waiting(self, error):
@@ -185,7 +212,7 @@ class MtbgZohoRef(models.Model):
         if not self._mtbg_zoho_manager():
             raise UserError(_("Only Zoho managers can retry Zoho errors."))
         errors = self.filtered(lambda r: r.state == 'error')
-        errors.sudo().write({'retry_after': False})
+        errors.sudo().write({'retry_after': False, 'retry_count': 0})  # 0.3.13: a parked one counts from zero again
         errors.sudo()._mtbg_retry()
         return True
 

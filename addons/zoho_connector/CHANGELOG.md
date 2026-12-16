@@ -2,6 +2,26 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.13 · 2026-12-16
+- **The day's limit waits for the new day, not an hour** (owner, 2026-12-16): Zoho Books' day of calls starts at
+  midnight in the organization's time zone (verified: 06:00 UTC, midnight in Guatemala). A 429 with Zoho code 45 now
+  blocks the app until the next midnight there, plus a minute (`next_reset`), instead of an hour: before, each hour one
+  job's call was refused and blocked again, and staff saw a "no call before" that moved every hour. The zone is the
+  system parameter `zoho_connector.<app>_day_tz` (default `America/Guatemala`; an unknown zone falls back to it). A
+  limit answered in the first hour after midnight (Zoho's day not turned yet) blocks for an hour only.
+- What staff read while it lasts: "Zoho Books' daily limit is used up; it will be sent after midnight (Guatemala
+  time): … no call before 2026-12-17 00:01 (Guatemala time)" (`limited` / `unavailable` know the new text too).
+- The site's Zoho jobs (scheduled actions whose name, model or code says Zoho) are triggered for the moment the block
+  ends, so what waits goes right after the reset instead of up to an hour later.
+- Zoho not answering (5xx, timeout, no network, a per-minute 429) keeps its short growing wait, as before.
+- **Refused data stops being retried by itself**: a reference Zoho refuses (a 4xx about the data: 24016 an amount over
+  the balance, 3045 a contact of the wrong type…) is tried again after 1, 2, 4… hours (at most a day, as before); after
+  6 refusals in a row (`RETRY_MAX_TRIES`) it is parked (no automatic retry) and its note says "Needs a person: Zoho
+  Books refused it 6 times in a row, so it is no longer sent by itself. Fix the cause, then Retry." Retry errors
+  counts it from zero again. Zoho not answering is never parked. For every extension that keeps its references here.
+- New strings for staff: the daily limit text, the "Needs a person" note. Tests: `tests/test_client.py`
+  (`test_limit_blocks_until_midnight_guatemala`, `test_refused_data_backs_off_then_needs_a_person`).
+
 ## 19.0.0.3.12 · 2026-12-16
 - **Zoho not answering never stops anyone's work** (owner, 2026-12-16: "the Zoho API call never stops the system from
   operating ever again"). Zoho not answering — the day's limit, any other 429, a 5xx, a timeout or no network, the

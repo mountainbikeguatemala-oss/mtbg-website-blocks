@@ -143,7 +143,7 @@ class TestZohoClient(ZohoCase):
             self.assertIn('used up', Zoho(self.env, 'books').probe()['message'])
             self.assertEqual(req.call_count, 1, "blocked: no call reaches Zoho")
         until = float(self.env['ir.config_parameter'].get_param('zoho_connector.books_blocked_until'))
-        self.assertAlmostEqual(until, zoho_client.time.time() + zoho_client.BLOCK_SECONDS, delta=60)
+        self.assertGreater(until, zoho_client.time.time() + 30 * 60, "0.3.13: until the day starts again")
         zoho_client._blocked.clear()  # another worker: the parameter alone blocks it
         with patch.object(zoho_client.requests, 'request') as req, self.assertRaises(ZohoLimitReached):
             books.request('GET', 'contacts')
@@ -152,10 +152,10 @@ class TestZohoClient(ZohoCase):
             Zoho(self.env, 'expense').request('GET', 'expensereports')
         self.assertEqual(req.call_count, 1, "another app is not blocked")
         self.env['ir.config_parameter'].set_param('zoho_connector.books_blocked_until',
-                                                  str(int(zoho_client.time.time()) - 1))  # the hour over
+                                                  str(int(zoho_client.time.time()) - 1))  # the block over
         with patch.object(zoho_client.requests, 'request', return_value=answer()) as req:
             books.request('GET', 'contacts')
-        self.assertEqual(req.call_count, 1, "the hour over: called again")
+        self.assertEqual(req.call_count, 1, "the block over: called again")
 
     def test_daily_limit_on_a_download(self):
         self.switch('books')
@@ -242,6 +242,90 @@ class TestZohoClient(ZohoCase):
         ref._mtbg_failed(ZohoUnavailable("Zoho Books DELETE expenses/1 failed: timed out"))
         self.assertEqual((ref.state, ref.retry_count), ('error', 1))
         self.assertIn('Waiting for Zoho Books', ref.error)
+
+    def test_limit_blocks_until_midnight_guatemala(self):
+        """0.3.13: the day's limit blocks until the next midnight in the organization's time zone (default Guatemala:
+        06:00 UTC), not for an hour; staff read when it will be sent; the Zoho jobs are triggered for that moment."""
+        from datetime import datetime, timezone
+        ICP = self.env['ir.config_parameter']
+        ICP.set_param('zoho_connector.books_day_tz', '')
+        zone, name = zoho_client.day_zone(ICP)
+        self.assertEqual(name, 'America/Guatemala')
+
+        def utc(*args):
+            return datetime(*args, tzinfo=timezone.utc).timestamp()
+        # 2026-12-16 21:47 UTC (15:47 in Guatemala): blocked until 2026-12-17 06:01 UTC
+        self.assertEqual(zoho_client.next_reset(zone, utc(2026, 12, 16, 21, 47)), utc(2026, 12, 17, 6, 1))
+        # 05:30 UTC (23:30 the day before in Guatemala): the reset half an hour away
+        self.assertEqual(zoho_client.next_reset(zone, utc(2026, 12, 17, 5, 30)), utc(2026, 12, 17, 6, 1))
+        # 06:20 UTC (00:20 in Guatemala): just after midnight, Zoho's day may not have turned: an hour only
+        self.assertEqual(zoho_client.next_reset(zone, utc(2026, 12, 17, 6, 20)), utc(2026, 12, 17, 7, 20))
+        # 07:30 UTC: the whole day used up already: until the next midnight
+        self.assertEqual(zoho_client.next_reset(zone, utc(2026, 12, 17, 7, 30)), utc(2026, 12, 18, 6, 1))
+        # another zone, from its parameter; an unknown one falls back to Guatemala
+        ICP.set_param('zoho_connector.books_day_tz', 'Europe/Madrid')
+        self.assertEqual(zoho_client.next_reset(zoho_client.day_zone(ICP)[0], utc(2026, 12, 16, 21, 47)),
+                         utc(2026, 12, 16, 23, 1))
+        ICP.set_param('zoho_connector.books_day_tz', 'Not/AZone')
+        self.assertEqual(zoho_client.day_zone(ICP)[1], 'America/Guatemala')
+        ICP.set_param('zoho_connector.books_day_tz', '')
+
+        self.switch('books', writes=True)
+        cron = self.env['ir.cron'].create({
+            'name': 'Test: send to Zoho Books', 'model_id': self.env['ir.model']._get_id('res.partner'),
+            'state': 'code', 'code': 'model._mtbg_zoho_test_send()', 'interval_number': 1, 'interval_type': 'hours',
+            'active': True})
+        spent = answer(429, {'code': 45, 'message': 'exceeded the maximum call rate limit of 10,000'})
+        now = utc(2026, 12, 16, 21, 47)
+        with patch.object(zoho_client.time, 'time', return_value=now), \
+                patch.object(zoho_client.requests, 'request', side_effect=[spent]):
+            try:
+                Zoho(self.env, 'books').request('GET', 'expenses')
+            except ZohoLimitReached:
+                pass
+            until = float(ICP.get_param('zoho_connector.books_blocked_until'))
+            self.assertEqual(until, utc(2026, 12, 17, 6, 1), "until a minute after midnight in Guatemala")
+            with self.assertRaises(ZohoLimitReached) as caught:
+                Zoho(self.env, 'books').request('POST', 'expenses', json={})
+        text = str(caught.exception)
+        self.assertIn("Zoho Books' daily limit is used up; it will be sent after midnight (Guatemala time)", text)
+        self.assertIn("2026-12-17 00:01 (Guatemala time)", text)
+        self.assertTrue(zoho_client.limited(text) and zoho_client.unavailable(text), "kept as text: still waits")
+        at = datetime(2026, 12, 17, 6, 1, 5)
+        self.assertTrue(self.env['ir.cron.trigger'].search([('cron_id', '=', cron.id), ('call_at', '=', at)]),
+                        "the Zoho jobs run right after the reset")
+
+    def test_refused_data_backs_off_then_needs_a_person(self):
+        """0.3.13: Zoho refusing the data (24016, 3045...) is tried after 1, 2, 4… hours; after RETRY_MAX_TRIES in a
+        row it is parked for a person (no automatic retry, a note says so); Retry counts from zero again. Zoho not
+        answering is never parked."""
+        from odoo.addons.zoho_connector.models.zoho_ref import PARKED_UNTIL, RETRY_MAX_TRIES
+        from odoo.addons.zoho_connector.services.client import ZohoUnavailable
+        Ref = self.env['mtbg.zoho.ref']
+        partner = self.env['res.partner'].create({'name': 'Refused Vendor'})
+        refused = "Zoho Books PUT customerpayments/1: 400 24016 The amount entered is more than the balance due"
+        ref = Ref.browse()
+        for count in range(1, RETRY_MAX_TRIES):
+            ref = Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoError(refused))
+            self.assertEqual((ref.state, ref.retry_count, ref.error), ('error', count, refused))
+            self.assertAlmostEqual(ref.retry_after, fields.Datetime.now() + timedelta(hours=min(2 ** (count - 1), 24)),
+                                   delta=timedelta(minutes=1))
+        ref.retry_after = fields.Datetime.now() - timedelta(seconds=1)
+        self.assertEqual(ref._mtbg_retry_due(), ref)
+        Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoError(refused))
+        self.assertEqual((ref.state, ref.retry_count, ref.retry_after), ('error', RETRY_MAX_TRIES, PARKED_UNTIL))
+        self.assertTrue(ref.error.startswith('Needs a person'), ref.error)
+        self.assertIn('24016', ref.error)
+        self.assertFalse(ref._mtbg_retry_due(), "parked: never tried again by itself")
+        Ref._mtbg_set(partner, 'books', 'test_kind', state='error', error=ref.error)
+        self.assertEqual(ref.error.count('Needs a person'), 1)
+        ref.action_mtbg_retry_errors()
+        self.assertEqual((ref.retry_count, ref.retry_after), (0, False), "Retry: counted from zero")
+        # Zoho not answering keeps its growing wait, never parked
+        ref.retry_count = RETRY_MAX_TRIES + 3
+        Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoUnavailable("Zoho Books GET x failed: timed out"))
+        self.assertNotEqual(ref.retry_after, PARKED_UNTIL)
+        self.assertLess(ref.retry_after, fields.Datetime.now() + timedelta(hours=25))
 
     def test_currencies_kept(self):
         """0.3.12: Zoho Books' currencies read once a day, the kept list used when Zoho Books does not answer."""
