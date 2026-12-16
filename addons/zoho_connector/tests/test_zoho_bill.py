@@ -53,30 +53,28 @@ class TestZohoBill(TransactionCase):
             self.assertEqual(self.env['mtbg.zoho.bill'].mtbg_sync_vendor(plain), 0)
         zoho.assert_not_called()
 
-    def test_page_reads_on_demand_and_waits_15_minutes(self):
+    def test_page_calls_zoho_only_on_the_button(self):
         fake = FakeBooks([{'bills': [{'bill_id': 'B1', 'bill_number': 'BILL-1', 'total': 10, 'balance': 10,
                                       'status': 'open', 'currency_code': 'GTQ'}],
                            'page_context': {'has_more_page': False}}])
         with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
             sections = self.vendor.mtbg_record_sections(area='zoho_bills')
-            self.assertEqual(len(fake.calls), 1)
-            self.vendor.mtbg_record_sections(area='zoho_bills')  # opened again within 15 minutes: no call
-            self.vendor.mtbg_record_sections(area='main')  # the page's other sections never read Zoho
-            self.assertEqual(len(fake.calls), 1)
-        self.assertEqual(sections[0]['key'], 'zoho_bills')
-        table = [b for b in sections[0]['blocks'] if b['type'] == 'table'][0]
-        self.assertEqual([r['number'] for r in table['rows']], ['BILL-1'])
-        # Refresh reads now
-        fake = FakeBooks([{'bills': [], 'page_context': {'has_more_page': False}}])
-        with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
+            self.vendor.mtbg_record_sections(area='main')
+            self.assertFalse(fake.calls, "opening the page calls nothing")
+            table = [b for b in sections[0]['blocks'] if b['type'] == 'table'][0]
+            self.assertFalse(table['rows'])
             self.vendor.mtbg_section_call('action_mtbg_zoho_bills_refresh')
         self.assertEqual(len(fake.calls), 1)
+        sections = self.vendor.mtbg_record_sections(area='zoho_bills')
+        table = [b for b in sections[0]['blocks'] if b['type'] == 'table'][0]
+        self.assertEqual([r['number'] for r in table['rows']], ['BILL-1'])
 
     def test_page_shows_a_zoho_error(self):
         fake = mock.Mock()
         fake.request.side_effect = ZohoError('429 45 limit')
         with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
-            sections = self.vendor.mtbg_record_sections(area='zoho_bills')
+            self.vendor.action_mtbg_zoho_bills_refresh()
+        sections = self.vendor.mtbg_record_sections(area='zoho_bills')
         facts = sections[0]['blocks'][0]['items']
         self.assertTrue(any('429' in f['value'] for f in facts))
 

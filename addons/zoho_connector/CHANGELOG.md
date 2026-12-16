@@ -2,6 +2,11 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.11 · 2026-12-16
+- **Vendor bills: only on the button** (owner, 2026-12-16: "we had 2 vendor bills in the last year"). Opening a
+  vendor's page calls nothing: its Bills section lists the copies kept in Odoo, and **Load bills from Zoho** reads
+  that vendor's bills (one call). 0.3.9's read on opening (at most every 15 minutes) is gone.
+
 ## 19.0.0.3.10 · 2026-12-16
 - **Zoho Books' day's limit stops the calls.** A 429 for the day's limit (Zoho code 45) now blocks that Zoho app for
   an hour: every later call raises at once, without reaching Zoho, until `zoho_connector.<app>_blocked_until` (UTC,

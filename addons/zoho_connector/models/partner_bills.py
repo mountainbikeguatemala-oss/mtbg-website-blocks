@@ -1,12 +1,12 @@
 """A vendor's Zoho Books bills on its page (owner, 2026-12-16: "sync vendor bills on demand on each page for vendor").
 
 The contact page's Bills section (record sections, area ``zoho_bills``, shown to administrators on a contact with a
-Zoho Books vendor): opening the page reads that vendor's bills from Zoho Books (``mtbg.zoho.bill.mtbg_sync_vendor``)
-when the last read is older than ``FRESH``, then shows the copies kept in Odoo; **Refresh from Zoho Books** reads them
-now. A Zoho error shows in the section (the last copies still show). Nothing reads bills in the background.
+Zoho Books vendor) shows the copies kept in Odoo; opening the page calls nothing (0.3.11, owner 2026-12-16: "we had 2
+vendor bills in the last year"). **Load bills from Zoho** reads that vendor's bills now
+(``mtbg.zoho.bill.mtbg_sync_vendor``, one call). A Zoho error shows in the section (the last copies still show).
+Nothing reads bills in the background.
 """
 import logging
-from datetime import timedelta
 
 from odoo import api, fields, models
 
@@ -14,7 +14,6 @@ from ..services.client import ZohoError
 
 _logger = logging.getLogger(__name__)
 
-FRESH = timedelta(minutes=15)
 AREA = 'zoho_bills'
 
 
@@ -30,15 +29,11 @@ class ResPartnerZohoBills(models.Model):
         self.ensure_one()
         return bool(self.mtbg_zoho_vendor_id) and self.env.user.has_group('base.group_system')
 
-    def _mtbg_zoho_bills_refresh(self, force=False):
-        """Read this vendor's bills from Zoho Books, unless read within ``FRESH`` (``force``: now). Returns the
-        error text, or ''."""
+    def _mtbg_zoho_bills_refresh(self):
+        """Read this vendor's bills from Zoho Books now. Returns the error text, or ''."""
         self.ensure_one()
         if not self._mtbg_zoho_bills_shown():
             return ''
-        last = self.mtbg_zoho_bills_synced_at
-        if not force and last and fields.Datetime.now() - last < FRESH:
-            return self.mtbg_zoho_bills_error or ''
         error = ''
         try:
             self.env['mtbg.zoho.bill'].sudo().mtbg_sync_vendor(self)
@@ -50,17 +45,10 @@ class ResPartnerZohoBills(models.Model):
         return error
 
     def action_mtbg_zoho_bills_refresh(self):
-        """The section's button: read the bills now."""
+        """The section's button, Load bills from Zoho: read them now."""
         for partner in self:
-            partner._mtbg_zoho_bills_refresh(force=True)
+            partner._mtbg_zoho_bills_refresh()
         return False
-
-    def mtbg_record_sections(self, area='main', keys=None):
-        # only the Bills section's own widget reads Zoho Books (the page's other sections never do)
-        if area == AREA:
-            self.ensure_one()
-            self._mtbg_zoho_bills_refresh()
-        return super().mtbg_record_sections(area, keys)
 
     def _mtbg_record_sections(self):
         sections = super()._mtbg_record_sections()
@@ -85,9 +73,9 @@ class ResPartnerZohoBills(models.Model):
                  'total': money(b.total, b.currency_code), 'balance': money(b.balance, b.currency_code),
                  '_own': True} for b in bills]
         read = self.mtbg_zoho_bills_synced_at
-        facts = [{'label': _("Read from Zoho Books"),
+        facts = [{'label': _("Loaded from Zoho Books"),
                   'value': fields.Datetime.context_timestamp(self, read).strftime('%Y-%m-%d %H:%M') if read
-                  else _("Not yet")}]
+                  else _("Not loaded yet")}]
         if self.mtbg_zoho_bills_error:
             facts.append({'label': _("Zoho Books"), 'value': self.mtbg_zoho_bills_error, 'level': 'danger'})
         sections.append({'key': 'zoho_bills', 'title': _("Bills"), 'count': len(bills), 'area': AREA,
@@ -99,6 +87,6 @@ class ResPartnerZohoBills(models.Model):
                 {'key': 'total', 'label': _("Total"), 'kind': 'money'},
                 {'key': 'balance', 'label': _("Balance"), 'kind': 'money'}],
              'rows': rows, 'summary': True, 'empty': _("No bills in Zoho Books.")},
-            {'type': 'actions', 'items': [{'label': _("Refresh from Zoho Books"),
+            {'type': 'actions', 'items': [{'label': _("Load bills from Zoho"),
                                            'method': 'action_mtbg_zoho_bills_refresh', 'icon': 'fa-refresh'}]}]})
         return sections
