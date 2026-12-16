@@ -2,12 +2,20 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.9 · 2026-12-16
+- **Vendor bills on demand, no job** (owner, 2026-12-16: "We hardly ever use vendor bills… sync vendor bills on demand
+  on each page for vendor"). The hourly "Zoho Books: vendor bills (copies)" job is removed (the migration deletes
+  it). A contact with a Zoho Books vendor shows a **Bills** section on its page (administrators): opening the page
+  reads that vendor's bills from Zoho Books (one call, at most every 15 minutes; the page's other sections never
+  call Zoho), then lists them (bill #, date, due, status, total, balance); **Refresh from Zoho Books** reads them
+  now. A Zoho error shows in the section, the last copies still listed. Before, no page showed the copies at all.
+
 ## 19.0.0.3.8 · 2026-12-16
 - Fix: **vendor bills used up Zoho Books' 10,000 calls a day.** The hourly "Zoho Books: vendor bills (copies)" read
   each vendor's bills with its own call: about 1,800 vendors meant about 1,800 calls an hour, and other Zoho work (a
   staff payment) was refused with 429 "exceeded the maximum call rate limit". Now one list for the whole organization,
-  newest change first, stopping at the last run's newest change (`zoho_connector.bills_synced_to`): the first run
-  reads every bill (200 a call), after that a call or two an hour. A Zoho error stops the run instead of trying every
+  newest change first, stopping at the last run's newest change (`zoho_connector.bills_synced_to`). (Superseded by
+  0.3.9: no job at all.) A Zoho error stops the run instead of trying every
   vendor.
 - A 429 for the day's limit (Zoho code 45) is no longer retried: waiting seconds doesn't help, and the retries made the
   hourly run run out of time.

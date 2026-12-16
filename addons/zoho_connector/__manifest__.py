@@ -1,6 +1,6 @@
 {
     'name': 'Zoho Connector',
-    'version': '19.0.0.3.8',
+    'version': '19.0.0.3.9',
     'category': 'Services',
     'summary': 'One login for every Zoho app (Books, Expense, Shifts): setup wizard, a switch per app, the references '
                'of Odoo records in Zoho, the sync log; Zoho Books expenses Import & Sync; vendors in Zoho Books',
@@ -48,6 +48,7 @@ took this part over from the Tours' Zoho extension, which keeps the tours' Zoho 
         'views/books_expenses_views.xml',
         'views/settings_views.xml',
         'views/expense_out_views.xml',
+        'views/partner_bills_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

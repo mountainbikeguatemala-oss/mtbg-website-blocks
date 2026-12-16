@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- a vendor's Zoho Books bills, read when its page opens (partner_bills.py); administrators only -->
+    <record id="view_partner_form_zoho_bills" model="ir.ui.view">
+        <field name="name">res.partner.form.zoho.bills</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="mtbg_zoho_vendor_id" invisible="1"/>
+                <div class="o_mtbg_zoho_bills" invisible="not id or not mtbg_zoho_vendor_id" groups="base.group_system">
+                    <widget name="mtbg_record_sections" options="{'area': 'zoho_bills'}"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

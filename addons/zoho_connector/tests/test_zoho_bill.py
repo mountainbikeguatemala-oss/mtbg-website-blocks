@@ -53,47 +53,41 @@ class TestZohoBill(TransactionCase):
             self.assertEqual(self.env['mtbg.zoho.bill'].mtbg_sync_vendor(plain), 0)
         zoho.assert_not_called()
 
-    def test_cron_reads_one_list_and_stops_at_the_last_change(self):
-        other = self.env['res.partner'].create({'name': 'Other Co', 'is_company': True,
-                                                'mtbg_zoho_vendor_id': 'V2'})
-        pages = [
-            {'bills': [
-                {'bill_id': 'B3', 'vendor_id': 'V2', 'bill_number': 'BILL-3', 'total': 30,
-                 'last_modified_time': '2026-12-16T10:00:00-0600'},
-                {'bill_id': 'B9', 'vendor_id': 'NOT-HERE', 'bill_number': 'BILL-9',
-                 'last_modified_time': '2026-12-16T09:00:00-0600'},
-            ], 'page_context': {'has_more_page': True}},
-            {'bills': [
-                {'bill_id': 'B1', 'vendor_id': 'V1', 'bill_number': 'BILL-1', 'total': 10,
-                 'last_modified_time': '2026-12-15T08:00:00-0600'},
-            ], 'page_context': {'has_more_page': False}},
-        ]
-        fake = FakeBooks(pages)
+    def test_page_reads_on_demand_and_waits_15_minutes(self):
+        fake = FakeBooks([{'bills': [{'bill_id': 'B1', 'bill_number': 'BILL-1', 'total': 10, 'balance': 10,
+                                      'status': 'open', 'currency_code': 'GTQ'}],
+                           'page_context': {'has_more_page': False}}])
         with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
-            self.assertEqual(self.env['mtbg.zoho.bill']._cron_sync_bills(), 2)
-        self.assertEqual(len(fake.calls), 2)  # one list for every vendor, not one call per vendor
-        self.assertTrue(all('vendor_id' not in c[2] for c in fake.calls))
-        Bill = self.env['mtbg.zoho.bill']
-        self.assertEqual(Bill.search([('zoho_id', '=', 'B3')]).partner_id, other)
-        self.assertEqual(Bill.search([('zoho_id', '=', 'B1')]).partner_id, self.vendor)
-        self.assertFalse(Bill.search([('zoho_id', '=', 'B9')]))
-        cursor = self.env['ir.config_parameter'].sudo().get_param('zoho_connector.bills_synced_to')
-        self.assertEqual(cursor, '2026-12-16T10:00:00-0600')
-        # the next run stops at the first bill it already has
-        fake = FakeBooks([{'bills': [
-            {'bill_id': 'B4', 'vendor_id': 'V1', 'bill_number': 'BILL-4',
-             'last_modified_time': '2026-12-16T11:00:00-0600'},
-            {'bill_id': 'B3', 'vendor_id': 'V2', 'bill_number': 'BILL-3',
-             'last_modified_time': '2026-12-16T10:00:00-0600'},
-        ], 'page_context': {'has_more_page': True}}])
+            sections = self.vendor.mtbg_record_sections(area='zoho_bills')
+            self.assertEqual(len(fake.calls), 1)
+            self.vendor.mtbg_record_sections(area='zoho_bills')  # opened again within 15 minutes: no call
+            self.vendor.mtbg_record_sections(area='main')  # the page's other sections never read Zoho
+            self.assertEqual(len(fake.calls), 1)
+        self.assertEqual(sections[0]['key'], 'zoho_bills')
+        table = [b for b in sections[0]['blocks'] if b['type'] == 'table'][0]
+        self.assertEqual([r['number'] for r in table['rows']], ['BILL-1'])
+        # Refresh reads now
+        fake = FakeBooks([{'bills': [], 'page_context': {'has_more_page': False}}])
         with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
-            self.assertEqual(self.env['mtbg.zoho.bill']._cron_sync_bills(), 1)
+            self.vendor.mtbg_section_call('action_mtbg_zoho_bills_refresh')
         self.assertEqual(len(fake.calls), 1)
 
-    def test_cron_stops_at_a_zoho_error(self):
+    def test_page_shows_a_zoho_error(self):
         fake = mock.Mock()
         fake.request.side_effect = ZohoError('429 45 limit')
         with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho', return_value=fake):
-            self.assertEqual(self.env['mtbg.zoho.bill']._cron_sync_bills(), 0)
-        self.assertEqual(fake.request.call_count, 1)
-        self.assertFalse(self.env['ir.config_parameter'].sudo().get_param('zoho_connector.bills_synced_to'))
+            sections = self.vendor.mtbg_record_sections(area='zoho_bills')
+        facts = sections[0]['blocks'][0]['items']
+        self.assertTrue(any('429' in f['value'] for f in facts))
+
+    def test_no_bills_section_without_a_vendor_or_for_staff(self):
+        plain = self.env['res.partner'].create({'name': 'Not a vendor'})
+        with mock.patch('odoo.addons.zoho_connector.models.zoho_bill.Zoho') as zoho:
+            self.assertFalse(plain.mtbg_record_sections(area='zoho_bills'))
+            user = self.env['res.users'].create({'name': 'Staff', 'login': 'staff_bills_test',
+                                                 'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+            self.assertFalse(self.vendor.with_user(user).mtbg_record_sections(area='zoho_bills'))
+        zoho.assert_not_called()
+
+    def test_no_bills_job(self):
+        self.assertFalse(self.env.ref('zoho_connector.cron_zoho_bills_sync', raise_if_not_found=False))
