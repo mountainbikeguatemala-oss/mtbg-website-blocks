@@ -14,6 +14,10 @@ amount, receipt) is sent by itself, once its save is committed:
 
 A change updates it; a deletion deletes it. A category or method without an account, or Zoho refusing it: the error
 shows on the record (Zoho Books: Error, with the reason) and the hourly run tries again; Writes allowed off: it waits.
+Zoho Books not answering (0.3.12: the day's limit, too many calls, down, no network): it waits, its note says so
+("Waiting for Zoho Books…"), and the next run sends it; a run stops at once while the day's calls are used up.
+Zoho Books' currencies are kept (``CURRENCIES_PARAM``, read again once a day): no call for them on each send, and the
+kept list when Zoho Books does not answer.
 """
 import hashlib
 import json
@@ -23,7 +27,7 @@ from odoo import _, api, fields, models
 from odoo.tools.translate import LazyTranslate
 from odoo.exceptions import UserError
 
-from ..services.client import Zoho, ZohoError, ZohoWriteBlocked
+from ..services.client import Zoho, ZohoError, ZohoWriteBlocked, unavailable
 
 _logger = logging.getLogger(__name__)
 _lt = LazyTranslate(__name__)
@@ -31,6 +35,32 @@ _lt = LazyTranslate(__name__)
 KIND = 'expense_out'
 EXPENSE_TYPES = ('expense', 'cost_of_goods_sold', 'other_expense')
 PAID_THROUGH_TYPES = ('bank', 'cash', 'credit_card', 'payment_clearing')
+CURRENCIES_PARAM = 'zoho_connector.books_currencies'  # Zoho Books' currencies as last read: {'at': epoch, 'rows'}
+CURRENCIES_HOURS = 24
+
+
+def books_currencies(env, books, refresh=False):
+    """Zoho Books' currencies (settings/currencies): the kept copy while it is under a day old, else read again and
+    kept; Zoho Books not answering: the kept copy, however old (0.3.12). None kept and none read: the error."""
+    import time
+    icp = env['ir.config_parameter'].sudo()
+    try:
+        kept = json.loads(icp.get_param(CURRENCIES_PARAM) or '{}')
+    except ValueError:
+        kept = {}
+    rows = kept.get('rows') if isinstance(kept, dict) else None
+    fresh = rows and time.time() - float(kept.get('at') or 0) < CURRENCIES_HOURS * 3600
+    if fresh and not refresh:
+        return rows
+    try:
+        read = books.request('GET', 'settings/currencies').get('currencies') or []
+    except ZohoError as error:
+        if rows and unavailable(error):
+            return rows
+        raise
+    keep = [{k: c.get(k) for k in ('currency_id', 'currency_code', 'is_base_currency')} for c in read]
+    icp.set_param(CURRENCIES_PARAM, json.dumps({'at': int(time.time()), 'rows': keep}))
+    return keep
 
 
 def _pages(books, path, key, params):
@@ -208,7 +238,11 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
         todo = Ref.search([('system', '=', 'books'), ('kind', '=', KIND), ('res_model', 'in', models_),
                            ('state', 'in', ('waiting', 'error'))], order='id', limit=limit * 2)
         todo = (todo.filtered(lambda r: r.state == 'waiting') | todo._mtbg_retry_due())[:limit]
-        for ref in todo:
+        for index, ref in enumerate(todo):
+            if books.blocked:
+                # 0.3.12: the day's calls are used up: the run stops, the rest wait (their note says why)
+                todo[index:]._mtbg_note_waiting(books.blocked_error())
+                break
             record = self.env[ref.res_model].sudo().browse(ref.res_id).exists()
             if record:
                 record._mtbg_zoho_send(books, ref, cache)
@@ -231,7 +265,7 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
         except ZohoWriteBlocked:
             ref.write({'error': _("Waiting for Zoho Books “Writes allowed”.")})
         except ZohoError as error:
-            ref.write({'state': 'error', 'error': str(error)[:500]})
+            ref._mtbg_failed(error)  # Zoho Books not answering: it waits (0.3.12)
 
     # ------------------------------------------------------------------ one expense
     def _mtbg_zoho_ready(self):
@@ -256,8 +290,11 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
     def _mtbg_zoho_rate(self, books, currency_code, day, cache):
         """Zoho Books' rate for the currency on that day, or None when it is Zoho's base currency."""
         if 'currencies' not in cache:
-            cache['currencies'] = books.request('GET', 'settings/currencies').get('currencies') or []
+            cache['currencies'] = books_currencies(self.env, books)
         row = next((c for c in cache['currencies'] if c.get('currency_code') == currency_code), None)
+        if not row:  # a currency added in Zoho Books since the list was kept: read again once
+            cache['currencies'] = books_currencies(self.env, books, refresh=True)
+            row = next((c for c in cache['currencies'] if c.get('currency_code') == currency_code), None)
         if not row:
             raise ZohoError(f"Zoho Books has no currency {currency_code}")
         if row.get('is_base_currency'):
@@ -355,5 +392,6 @@ class MtbgExpenseSourceZoho(models.AbstractModel):
                           error=_("Waiting for Zoho Books “Writes allowed”."))
         except (ZohoError, KeyError, ValueError) as error:
             _logger.warning("Zoho Books expense %s,%s failed: %s", record._name, record.id, error)
-            Ref._mtbg_set(record, 'books', KIND, state='error', error=str(error)[:500])
+            # 0.3.12: Zoho Books not answering: it waits ("Waiting for Zoho Books…"), the next run sends it
+            Ref._mtbg_set_failed(record, 'books', KIND, error)
         return False

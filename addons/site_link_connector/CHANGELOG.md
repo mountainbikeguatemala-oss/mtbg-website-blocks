@@ -2,6 +2,11 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'site_link_connector-*'`.
 
+## 19.0.0.2.10 · 2026-12-16
+- `zoho_request`: an error answer says whether Zoho did not answer (`unavailable`) and, when the day's calls are used
+  up here, `limit` with `until` (Unix seconds), so the linked site's work waits and its runs stop until then (Zoho
+  Connector 0.3.12) instead of asking again for each record.
+
 ## 19.0.0.2.9 · 2026-11-29
 - **A part is found by its internal reference too** (owner, 2026-11-29: a brake pad's code 4715910041840 "shows up in
   the tienda section searching, but it does not show up in the work order section"). `part_lookup` and `part_consume`

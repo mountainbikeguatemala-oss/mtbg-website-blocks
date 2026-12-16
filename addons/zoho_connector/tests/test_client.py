@@ -1,4 +1,5 @@
 from datetime import timedelta
+from json import dumps as json_dumps, loads as json_loads
 from unittest.mock import MagicMock, patch
 
 from odoo import fields
@@ -168,15 +169,115 @@ class TestZohoClient(ZohoCase):
             self.assertEqual(get.call_count, 1)
 
     def test_block_leaves_the_linked_site_path(self):
-        """A site using a linked site's Zoho login: its calls go there (the block is that site's own)."""
+        """A site using a linked site's Zoho login: its calls go there; 0.3.12: once that site answered that the day's
+        calls are used up (the only way such a site is blocked), its calls stop here too, the link not asked."""
         self.switch('books')
-        zoho_client._blocked[(self.env.cr.dbname, 'books')] = zoho_client.time.time() + 600
         books = Zoho(self.env, 'books')
         site = MagicMock()
         books._via = site
         with patch.object(Zoho, '_via_request', return_value={'code': 0, 'ok': 1}) as via:
             self.assertEqual(books.request('GET', 'contacts'), {'code': 0, 'ok': 1})
         self.assertEqual(via.call_count, 1)
+        zoho_client._blocked[(self.env.cr.dbname, 'books')] = zoho_client.time.time() + 600
+        with patch.object(Zoho, '_via_request', return_value={'code': 0, 'ok': 1}) as via, \
+                self.assertRaises(ZohoLimitReached):
+            books.request('GET', 'contacts')
+        self.assertFalse(via.called)
+
+    def test_unavailable_or_refused(self):
+        """0.3.12: Zoho not answering (too many calls, down, no network, the day's limit) is ``ZohoUnavailable``, the
+        work waits; Zoho refusing the data stays a plain ZohoError."""
+        from odoo.addons.zoho_connector.services.client import ZohoUnavailable, unavailable
+        self.switch('books', writes=True)
+        books = Zoho(self.env, 'books')
+        busy = answer(429, {'code': 44, 'message': 'Too many requests'})
+        cases = [([busy] * zoho_client.RETRIES, 'GET', True), ([answer(503, {'code': 1, 'message': 'down'})], 'POST', True),
+                 ([zoho_client.requests.ConnectionError('no network')], 'POST', True),
+                 ([answer(400, {'code': 1039, 'message': 'Invalid account'})], 'POST', False)]
+        for side_effect, method, waits in cases:
+            with patch.object(zoho_client.requests, 'request', side_effect=side_effect):
+                with self.assertRaises(ZohoError) as caught:
+                    books.request(method, 'expenses', json={})
+            self.assertEqual(isinstance(caught.exception, ZohoUnavailable), waits, caught.exception)
+            self.assertEqual(unavailable(caught.exception), waits, caught.exception)
+            self.assertEqual(unavailable(str(caught.exception)), waits, "kept as text too")
+        self.assertTrue(issubclass(ZohoLimitReached, ZohoUnavailable))
+        self.assertTrue(unavailable("Zoho Books daily call limit reached: POST invoices not sent"), "Invoicing's")
+        self.assertFalse(unavailable("Zoho Books POST expenses: 400 1039 Invalid account"))
+        with patch.object(zoho_client.requests, 'post', side_effect=zoho_client.requests.Timeout('slow')):
+            self.env['mtbg.zoho.token']._mtbg_set('OLD', 1.0)
+            with self.assertRaises(ZohoUnavailable):
+                books.request('GET', 'contacts')
+
+    def test_reference_waits_while_zoho_does_not_answer(self):
+        """0.3.12: calls refused for now (the day's limit, a 429) leave the reference waiting, a note says so, no try
+        counted; Zoho down or not reachable keeps its growing wait, its note saying it waits for Zoho; a refusal of
+        the data is an error as before. The same whether the extension passes the exception or writes its text."""
+        from odoo.addons.zoho_connector.services.client import ZohoUnavailable
+        Ref = self.env['mtbg.zoho.ref']
+        partner = self.env['res.partner'].create({'name': 'Waiting Vendor'})
+        ref = Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoLimitReached("Zoho Books: the day's calls are "
+                                                                                    "used up; POST expenses not sent"))
+        self.assertEqual((ref.state, ref.retry_count), ('waiting', 0))
+        self.assertIn('Waiting for Zoho Books', ref.error)
+        Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoUnavailable("through the linked site: no answer"))
+        self.assertEqual((ref.state, ref.retry_count), ('error', 1), "down: tried again after a growing wait")
+        self.assertTrue(ref.retry_after)
+        self.assertIn('Waiting for Zoho Books', ref.error)
+        Ref._mtbg_set_failed(partner, 'books', 'test_kind', ZohoError("Zoho Books POST expenses: 400 1039 Invalid"))
+        self.assertEqual((ref.state, ref.retry_count, ref.error), ('error', 2, "Zoho Books POST expenses: 400 1039 "
+                                                                               "Invalid"))
+        # an extension that writes the error text itself (state='error')
+        Ref._mtbg_set(partner, 'books', 'test_kind', state='error', error="Zoho Books POST expenses: 429 44 Too many")
+        self.assertEqual((ref.state, ref.retry_count), ('waiting', 0))
+        self.assertIn('Waiting for Zoho Books', ref.error)
+        Ref._mtbg_set(partner, 'books', 'test_kind', state='error', error="Zoho Books POST expenses: 500 1 boom")
+        self.assertEqual((ref.state, ref.retry_count), ('error', 1))
+        self.assertIn('Waiting for Zoho Books', ref.error)
+        self.assertEqual(ref.error.count('Waiting for'), 1)
+        Ref._mtbg_set(partner, 'books', 'test_kind', state='error', error="Zoho Books POST expenses: 400 1 Invalid")
+        self.assertEqual((ref.state, ref.error), ('error', "Zoho Books POST expenses: 400 1 Invalid"))
+        ref._mtbg_failed(ZohoLimitReached("Zoho Books: the day's calls are used up; DELETE expenses/1 not sent"))
+        self.assertEqual((ref.state, ref.retry_count), ('waiting', 0))
+        ref._mtbg_failed(ZohoUnavailable("Zoho Books DELETE expenses/1 failed: timed out"))
+        self.assertEqual((ref.state, ref.retry_count), ('error', 1))
+        self.assertIn('Waiting for Zoho Books', ref.error)
+
+    def test_currencies_kept(self):
+        """0.3.12: Zoho Books' currencies read once a day, the kept list used when Zoho Books does not answer."""
+        from odoo.addons.zoho_connector.models.expense_out import CURRENCIES_PARAM, books_currencies
+        self.switch('books')
+        books = Zoho(self.env, 'books')
+        ICP = self.env['ir.config_parameter']
+        ICP.set_param(CURRENCIES_PARAM, '')
+        rows = {'code': 0, 'currencies': [{'currency_id': 'C1', 'currency_code': 'GTQ', 'is_base_currency': True}]}
+        with patch.object(zoho_client.requests, 'request', return_value=answer(body=rows)) as req:
+            self.assertEqual(books_currencies(self.env, books)[0]['currency_id'], 'C1')
+            self.assertEqual(books_currencies(self.env, books)[0]['currency_id'], 'C1')
+        self.assertEqual(req.call_count, 1, "kept: read once")
+        kept = json_loads(ICP.get_param(CURRENCIES_PARAM))
+        kept['at'] = 1
+        ICP.set_param(CURRENCIES_PARAM, json_dumps(kept))
+        with patch.object(zoho_client.requests, 'request', side_effect=[answer(503, {'code': 1})] * 3):
+            self.assertEqual(books_currencies(self.env, books)[0]['currency_code'], 'GTQ', "the kept list")
+        ICP.set_param(CURRENCIES_PARAM, '')
+        with patch.object(zoho_client.requests, 'request', side_effect=[answer(503, {'code': 1})] * 3), \
+                self.assertRaises(ZohoError):
+            books_currencies(self.env, books)
+
+    def test_vendor_push_stops_when_zoho_does_not_answer(self):
+        """The vendors made here: Zoho Books not answering stops the run, every vendor left waiting as it was."""
+        self.switch('books', writes=True)
+        Ref = self.env['mtbg.zoho.ref'].sudo()
+        Ref.search([('kind', '=', 'vendor_out')]).unlink()
+        partners = self.env['res.partner'].create([{'name': 'Vendor Uno'}, {'name': 'Vendor Dos'}])
+        for partner in partners:
+            Ref._mtbg_set(partner, 'books', 'vendor_out', state='waiting')
+        with patch.object(zoho_client.requests, 'request',
+                          side_effect=[answer(503, {'code': 1})] * zoho_client.RETRIES) as req:
+            self.env['res.partner']._mtbg_zoho_push_vendors(Zoho(self.env, 'books'))
+        self.assertEqual(req.call_count, zoho_client.RETRIES, "one vendor's read, then the run stopped")
+        self.assertEqual(set(Ref.search([('kind', '=', 'vendor_out')]).mapped('state')), {'waiting'})
 
     def test_pacing(self):
         self.env['ir.config_parameter'].set_param('mtbg_tours.zoho_rate_limit', '2')

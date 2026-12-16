@@ -21,7 +21,17 @@ A 429 for the day's limit (Zoho code 45) stops the app's calls for an hour (``BL
 request of that app raises ``ZohoLimitReached`` without calling Zoho until ``zoho_connector.<app>_blocked_until``
 (UTC, a system parameter, so every worker sees it; also kept in this process, as the transaction that set it may
 not see its own parameter). An hour, not "until midnight": Zoho's day may not be ours, and one call an hour once the
-hour is over costs at most 24 calls a day. A call made by the linked site (``_via_request``) is checked there.
+hour is over costs at most 24 calls a day. A call made by the linked site (``_via_request``) is checked there; the day's
+limit it answers blocks this site too (0.3.12).
+
+Zoho not answering (0.3.12, owner 2026-12-16: "the Zoho API call never stops the system from operating ever again"):
+the day's limit, any other 429, a 5xx, a timeout or no network, the OAuth server not answering, the linked site not
+answering raise ``ZohoUnavailable`` (a ``ZohoError``; ``ZohoLimitReached`` is one). Nothing was done in Zoho: what
+calls Zoho from a person's action keeps it queued, shows "Waiting for Zoho Books" and the job sends it later
+(``unavailable(error)``; ``mtbg.zoho.ref._mtbg_set_failed``): while calls are refused (``limited``: the day's limit, a
+429) it simply waits; Zoho down or not reachable is tried again after a growing wait (1, 2, 4… hours, no call wasted
+on every run). A refusal of the data (a 4xx about a field, an account, a contact) stays a ``ZohoError``: an error to
+fix, shown on the record.
 """
 import base64
 import collections
@@ -137,7 +147,41 @@ def exchange_grant_code(accounts_url, client_id, client_secret, code):
     return data
 
 
-class ZohoLimitReached(ZohoError):
+class ZohoUnavailable(ZohoError):
+    """Zoho did not answer (0.3.12): the day's calls used up, too many calls, down (5xx), not reachable (timeout,
+    network), the OAuth server or the linked site not answering. Nothing was done in Zoho: tried again later."""
+
+
+# text of the errors that are Zoho not answering, for an error kept as text (a reference's) or raised by older code
+UNAVAILABLE_MARKERS = ("the day's calls are used up", 'daily call limit', ' 429 ', 'exceeded the maximum call rate',
+                       'could not be reached', ' failed: ', 'OAuth request failed', 'did not answer')
+
+
+def unavailable(error):
+    """True when ``error`` (an exception or its text) is Zoho not answering, not a refusal of the data: the day's
+    limit (Connector's or Invoicing's), another 429, a 5xx, a timeout or no network. Then the work waits and is sent
+    later by itself."""
+    if isinstance(error, ZohoUnavailable) or type(error).__name__ in ('ZohoDailyLimit', 'ZohoUnavailable'):
+        return True
+    if isinstance(error, BaseException) and not isinstance(error, ZohoError) \
+            and type(error).__name__ != 'ZohoError':
+        return isinstance(error, (requests.RequestException, TimeoutError, ConnectionError))
+    text = f" {error} "
+    return any(marker in text for marker in UNAVAILABLE_MARKERS) or bool(re.search(r': 5\d\d ', text))
+
+
+LIMIT_MARKERS = ("the day's calls are used up", 'daily call limit', ' 429 ', 'exceeded the maximum call rate')
+
+
+def limited(error):
+    """True when ``error`` (an exception or its text) is Zoho refusing calls for now: the day's limit or too many
+    calls (a 429). Nothing is sent while the day's limit lasts, so the work just waits (no try counted)."""
+    if isinstance(error, ZohoLimitReached) or type(error).__name__ == 'ZohoDailyLimit':
+        return True
+    return any(marker in f" {error} " for marker in LIMIT_MARKERS)
+
+
+class ZohoLimitReached(ZohoUnavailable):
     """The organization's calls for the day are used up (Zoho code 45): nothing sent until the block ends."""
 
 
@@ -226,10 +270,14 @@ class Zoho:
             }, timeout=TIMEOUT)
             data = res.json()
         except (requests.RequestException, ValueError) as e:
-            raise ZohoError(f"Zoho OAuth request failed: {e}") from e
+            raise ZohoUnavailable(f"Zoho OAuth request failed: {e}") from e
         token = data.get('access_token')
         if not token:
-            raise ZohoError(f"Zoho OAuth refused: {data.get('error') or res.status_code}")
+            error = data.get('error') or res.status_code
+            if res.status_code == 429 or res.status_code >= 500 or 'too many' in str(error).lower() \
+                    or str(error) == 'Access Denied':  # Zoho's answer to too many token renewals
+                raise ZohoUnavailable(f"Zoho OAuth did not answer: {error}")
+            raise ZohoError(f"Zoho OAuth refused: {error}")
         self.env['mtbg.zoho.token']._mtbg_set(token, time.time() + max(300, int(data.get('expires_in', 3600)) - 120))
         if data.get('scope'):
             self.icp.set_param('mtbg_tours.zoho_granted_scopes', data['scope'])
@@ -259,6 +307,19 @@ class Zoho:
             pass
         return until if until > time.time() else 0
 
+    @property
+    def blocked(self):
+        """The day's calls are used up (this app is not called now): a run stops instead of trying each record."""
+        return bool(self._blocked_until())
+
+    def blocked_error(self):
+        """The ``ZohoLimitReached`` a call would raise now (the day's calls used up), or None."""
+        try:
+            self._check_blocked('', 'calls')
+        except ZohoLimitReached as error:
+            return error
+        return None
+
     def _check_blocked(self, method, path):
         until = self._blocked_until()
         if until:
@@ -266,10 +327,10 @@ class Zoho:
             raise ZohoLimitReached(f"{self.spec['label']}: the day's calls are used up; {method} {path} not sent "
                                    f"(no call before {when})")
 
-    def _block(self):
-        """The day's limit reached: this app is not called for ``BLOCK_SECONDS``. The parameter is written on a
-        cursor of its own, so a rolled-back sync keeps it."""
-        until = time.time() + BLOCK_SECONDS
+    def _block(self, until=None):
+        """The day's limit reached: this app is not called for ``BLOCK_SECONDS`` (or until ``until``, the linked
+        site's block). The parameter is written on a cursor of its own, so a rolled-back sync keeps it."""
+        until = until or time.time() + BLOCK_SECONDS
         _blocked[(self.env.cr.dbname, self.app)] = until
         key, value = BLOCKED_PARAM % self.app, str(int(until))
         _logger.warning("%s: the day's calls are used up; no call before %s UTC", self.spec['label'],
@@ -305,9 +366,9 @@ class Zoho:
                     'invoice': {}}
         if method != 'GET' and not self.writes:
             raise ZohoWriteBlocked(f"{self.spec['label']}: writes are off ({method} {path} not sent)")
+        self._check_blocked(method, path)  # (through a linked site: the limit it answered last, 0.3.12)
         if self.via:
             return self._via_request(method, path, params, json, files, record)  # its own block, there
-        self._check_blocked(method, path)
         params, headers = dict(params or {}), {}
         where, name = self.spec['org_in']
         if where == 'query':
@@ -329,7 +390,7 @@ class Zoho:
                     _sleep(2 ** attempt)
                     continue
                 self._log(method, path, 0, False, f"{e}", started, record)
-                raise ZohoError(f"{self.spec['label']} {method} {path} failed: {e}") from e
+                raise ZohoUnavailable(f"{self.spec['label']} {method} {path} failed: {e}") from e
             retry = status == 429 or (status >= 500 and method == 'GET')
             if status == 429 and _daily_limit(res):
                 retry = False  # the organization's calls for the day are used up: waiting seconds won't help
@@ -354,6 +415,8 @@ class Zoho:
                 raise ZohoScopeError(text)
             if status == 429 and str(code) == '45':
                 raise ZohoLimitReached(text)
+            if status == 429 or status >= 500:  # too many calls, or Zoho down: nothing done there
+                raise ZohoUnavailable(text)
             raise ZohoError(text)
         return body
 
@@ -369,15 +432,28 @@ class Zoho:
                 record=record.display_name if record else None) or {}
         except UserError as e:  # the link's own error (no answer, refused): never sent
             self._log(method, path, 0, False, f"linked site: {e.args[0] if e.args else e}", started, record)
-            raise ZohoError(f"{self.spec['label']} {method} {path} through {self.via.name}: "
-                            f"{e.args[0] if e.args else e}") from e
+            # 0.3.12: the linked site not answering is Zoho not answering here (the work waits, sent later)
+            raise ZohoUnavailable(f"{self.spec['label']} {method} {path} through {self.via.name}: "
+                                  f"{e.args[0] if e.args else e}") from e
         if answer.get('blocked'):
             raise ZohoWriteBlocked(f"{self.spec['label']} on {self.via.name}: {answer['blocked']}")
         if answer.get('error'):
-            self._log(method, path, 0, False, f"linked site: {answer['error']}", started, record)
-            if 'SCOPE' in str(answer['error']).upper():
-                raise ZohoScopeError(answer['error'])
-            raise ZohoError(answer['error'])
+            error = str(answer['error'])
+            self._log(method, path, 0, False, f"linked site: {error}", started, record)
+            if 'SCOPE' in error.upper():
+                raise ZohoScopeError(error)
+            # 0.3.12: the day's limit there blocks this site too (its runs stop at once instead of asking for each
+            # record); a linked site before Site Link Connector 0.2.10 says it in the text only
+            if answer.get('limit') or "the day's calls are used up" in error or ': 429 45 ' in error:
+                try:
+                    until = float(answer.get('until') or 0) or None
+                except (TypeError, ValueError):
+                    until = None
+                self._block(until if until and until > time.time() else None)
+                raise ZohoLimitReached(error)
+            if answer.get('unavailable') or unavailable(error):
+                raise ZohoUnavailable(error)
+            raise ZohoError(error)
         body = answer.get('body') or {}
         if method != 'GET':
             self._log(method, path, 200, True, f"through {self.via.name}", started, record)
@@ -408,7 +484,7 @@ class Zoho:
                     _sleep(2 ** attempt)
                     continue
                 self._log('GET', path, 0, False, f"{e}", started, None)
-                raise ZohoError(f"{self.spec['label']} GET {path} failed: {e}") from e
+                raise ZohoUnavailable(f"{self.spec['label']} GET {path} failed: {e}") from e
             if res.status_code == 429 and _daily_limit(res):
                 self._block()
                 break
@@ -424,7 +500,12 @@ class Zoho:
                 body = {}
             message = f"{body.get('code', '')} {body.get('message') or ''}".strip() or str(res.status_code)
             self._log('GET', path, res.status_code, False, message, started, None)
-            raise ZohoError(f"{self.spec['label']} GET {path}: {res.status_code} {message}")
+            text = f"{self.spec['label']} GET {path}: {res.status_code} {message}"
+            if res.status_code == 429 and str(body.get('code')) == '45':
+                raise ZohoLimitReached(text)
+            if res.status_code == 429 or res.status_code >= 500:
+                raise ZohoUnavailable(text)
+            raise ZohoError(text)
         disposition = res.headers.get('Content-Disposition') or ''
         found = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', disposition)
         return res.content, mimetype or 'application/octet-stream', (found.group(1) if found else '')

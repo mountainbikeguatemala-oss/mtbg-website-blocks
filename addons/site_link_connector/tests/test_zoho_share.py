@@ -133,3 +133,62 @@ class TestZohoShare(TransactionCase):
         import inspect
         self.assertLessEqual(set(kwargs), set(inspect.signature(type(self.Api).zoho_request).parameters) - {'self'})
         self.assertNotIn('organization_id', kwargs.get('params') or {}, "the other site adds its own")
+
+    def test_day_limit_reaches_the_linked_site(self):
+        """0.2.10: the day's limit here is said as such (``limit``, ``until``): the linked site stops calling too, and
+        Zoho not answering is ``unavailable`` there (its work waits instead of failing)."""
+        self.login_here()
+        self.Site.create({'name': 'Shop', 'base_url': 'https://shop.example.com', 'api_key': 'K', 'role': 'other',
+                          'share_zoho': True})
+        self.env['ir.config_parameter'].search([('key', '=like', 'zoho\\_connector.%\\_blocked\\_until')]).unlink()
+        self.client._blocked.clear()
+        self.addCleanup(self.client._blocked.clear)
+        limit = MagicMock()
+        limit.status_code, limit.headers, limit.content = 429, {}, b'{}'
+        limit.json.return_value = {'code': 45, 'message': 'The API call for this organization has exceeded the limit'}
+        with patch.object(self.client.requests, 'request', return_value=limit):
+            answer = self.Api.zoho_request('books', 'GET', 'contacts')
+        self.assertTrue(answer.get('limit') and answer.get('unavailable'), answer)
+        self.assertGreater(answer.get('until') or 0, 0)
+        down = MagicMock()
+        down.status_code, down.headers, down.content = 503, {}, b'{}'
+        down.json.return_value = {'code': 0, 'message': 'Service unavailable'}
+        self.client._blocked.clear()
+        self.env['ir.config_parameter'].search([('key', '=like', 'zoho\\_connector.%\\_blocked\\_until')]).unlink()
+        with patch.object(self.client.requests, 'request', return_value=down):
+            answer = self.Api.zoho_request('books', 'POST', 'expenses', json={})
+        self.assertTrue(answer.get('unavailable') and not answer.get('limit'), answer)
+
+    def test_using_side_blocked_by_the_linked_site(self):
+        """The linked site's day's limit blocks this site: its next calls stop here, without asking the link."""
+        ICP = self.env['ir.config_parameter']
+        ICP.set_param('mtbg_tours.zoho_books_enabled', '1')
+        ICP.set_param('mtbg_tours.zoho_books_writes', '1')
+        ICP.search([('key', '=like', 'zoho\\_connector.%\\_blocked\\_until')]).unlink()
+        self.client._blocked.clear()
+        self.addCleanup(self.client._blocked.clear)
+        self.Site.create({'name': 'Tours site', 'base_url': 'https://tours.example.com', 'api_key': 'K',
+                          'role': 'staff_source', 'use_zoho': True})
+        calls = []
+
+        def post(url, json=None, headers=None, **kwargs):
+            calls.append(json['path'])
+            res = MagicMock()
+            res.status_code, res.content = 200, b'x'
+            # an older linked site: the limit said in the text only
+            res.json.return_value = {'error': "Zoho Books: the day's calls are used up; GET contacts not sent"} \
+                if json['path'] == 'contacts' else {'error': 'Zoho Books POST expenses failed: timed out'}
+            return res
+
+        from odoo.addons.site_link_connector.models import site_link as site_link_module
+        with patch.object(site_link_module.requests, 'post', side_effect=post):
+            books = self.client.Zoho(self.env, 'books')
+            with self.assertRaises(self.client.ZohoUnavailable):
+                books.request('POST', 'expenses', json={})
+            self.assertFalse(books.blocked, "a timeout there is not the day's limit")
+            with self.assertRaises(self.client.ZohoLimitReached):
+                books.request('GET', 'contacts')
+            self.assertTrue(books.blocked)
+            with self.assertRaises(self.client.ZohoLimitReached):
+                books.request('GET', 'expenses')
+        self.assertEqual(calls, ['expenses', 'contacts'], "blocked: the third call never left this site")

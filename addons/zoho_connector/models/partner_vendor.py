@@ -15,7 +15,7 @@ import logging
 
 from odoo import api, fields, models
 
-from ..services.client import ZohoError, ZohoLimitReached, ZohoWriteBlocked
+from ..services.client import ZohoError, ZohoUnavailable, ZohoWriteBlocked
 
 _logger = logging.getLogger(__name__)
 
@@ -104,7 +104,8 @@ class ResPartnerZohoVendor(models.Model):
     def _mtbg_zoho_push_vendors(self, books, cache=None, limit=50):
         """The vendor contacts made in Odoo and not yet in Zoho Books: found there or made, then linked. Writes off:
         they wait. An error is tried again later each time (1, 2, 4… hours, as the expenses: the references'
-        ``retry_after``), not on every run; the day's calls used up: the run stops, the vendors as they were."""
+        ``retry_after``), not on every run; the day's calls used up or Zoho Books not answering (0.3.12): the run stops, the
+        vendors as they were."""
         Ref = self.env['mtbg.zoho.ref'].sudo()
         now = fields.Datetime.now()
         for ref in Ref.search([('system', '=', 'books'), ('kind', '=', VENDOR_OUT), ('res_model', '=', self._name),
@@ -119,7 +120,7 @@ class ResPartnerZohoVendor(models.Model):
                 with self.env.cr.savepoint():
                     contact_id = partner._mtbg_zoho_vendor_ensure(books, cache)
                     Ref._mtbg_set(partner, 'books', VENDOR_OUT, state='done', zoho_id=contact_id or False, error=False)
-            except ZohoLimitReached as error:
+            except ZohoUnavailable as error:  # 0.3.12: any time Zoho Books does not answer, not only the day's limit
                 _logger.warning("Zoho Books vendors not pushed: %s", error)
                 break
             except ZohoWriteBlocked:

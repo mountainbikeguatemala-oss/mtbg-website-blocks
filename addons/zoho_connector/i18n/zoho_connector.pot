@@ -1421,6 +1421,12 @@ msgstr ""
 
 #. module: zoho_connector
 #. odoo-python
+#: code:addons/zoho_connector/models/zoho_ref.py:0
+msgid "Waiting for %(app)s: sent by itself once it answers again (%(why)s)."
+msgstr ""
+
+#. module: zoho_connector
+#. odoo-python
 #: code:addons/zoho_connector/models/expense_out.py:0
 #: code:addons/zoho_connector/models/partner_vendor.py:0
 msgid "Waiting for Zoho Books “Writes allowed”."

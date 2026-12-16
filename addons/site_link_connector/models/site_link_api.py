@@ -340,7 +340,8 @@ class SiteLinkApi(models.AbstractModel):
         """One Zoho call for the linked site, with this site's Zoho login (its switches and Writes allowed too). Only
         where a link here ticks "May use our Zoho login"; Zoho Books only; reads anywhere, writes only to expenses,
         their receipts and vendor contacts. ``files``: {field: [name, base64, mimetype]}. Answers {body} (Zoho's
-        answer), {blocked: message} (Writes allowed off here) or {error: message}."""
+        answer), {blocked: message} (Writes allowed off here) or {error: message} (0.2.10: with ``unavailable`` when Zoho did
+        not answer, and ``limit`` and ``until`` (Unix seconds) when the day's calls are used up here)."""
         self._site_link_check_caller()
         client = self._site_link_zoho_client()
         if not client or not self._site_link_shares_zoho():
@@ -372,7 +373,13 @@ class SiteLinkApi(models.AbstractModel):
         except client.ZohoWriteBlocked as error:
             return {'blocked': str(error)}
         except client.ZohoError as error:
-            return {'error': str(error)[:1000]}
+            # 0.2.10: whether it is Zoho not answering (the day's limit: until when), so the linked site waits too
+            answer = {'error': str(error)[:1000]}
+            if isinstance(error, getattr(client, 'ZohoLimitReached', ())):
+                answer.update(limit=True, until=zoho._blocked_until() or None)
+            if getattr(client, 'unavailable', None) and client.unavailable(error):
+                answer['unavailable'] = True
+            return answer
         if method != 'GET':
             self._site_link_served('zoho_request', f"{method} {path} ({label})")
         return {'body': body}

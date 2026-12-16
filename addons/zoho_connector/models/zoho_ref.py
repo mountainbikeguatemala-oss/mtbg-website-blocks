@@ -77,8 +77,19 @@ class MtbgZohoRef(models.Model):
 
     @api.model
     def _mtbg_set(self, record, system, kind, **vals):
-        """Create or update the reference; a ``done`` one gets its sync time."""
+        """Create or update the reference; a ``done`` one gets its sync time. An error that is Zoho not answering
+        (0.3.12) says it waits for Zoho; calls refused for now (the day's limit, a 429) keep it waiting."""
         ref = self._mtbg_find(record, system, kind)
+        if vals.get('state') == 'error' and vals.get('error') and not self.env.context.get('mtbg_zoho_noted'):
+            from ..services.client import limited, unavailable
+            # 0.3.12: Zoho not answering is no error of the record's, for every extension that keeps its failures
+            # here: while calls are refused (the day's limit, a 429) it waits, the next run sends it (nothing is
+            # called while the limit lasts); Zoho down or not reachable keeps its growing wait (no call wasted on
+            # every run). Either way its note says it waits for Zoho, not for a person.
+            if limited(vals['error']):
+                vals.update(state='waiting', error=self._mtbg_waiting_note(system, vals['error']))
+            elif unavailable(vals['error']):
+                vals['error'] = self._mtbg_waiting_note(system, vals['error'])
         if vals.get('state') == 'error':  # tried again by itself, later each time
             count = (ref.retry_count or 0) + 1
             vals.update(retry_count=count, retry_after=fields.Datetime.now()
@@ -93,6 +104,51 @@ class MtbgZohoRef(models.Model):
             ref.write(vals)
             return ref
         return self.sudo().create(dict(vals, system=system, kind=kind, res_model=record._name, res_id=record.id))
+
+    @api.model
+    def _mtbg_set_failed(self, record, system, kind, error, **vals):
+        """A send that failed (0.3.12, owner 2026-12-16: "the Zoho API call never stops the system from operating"):
+        as ``_mtbg_set(state='error')``: calls refused for now (the day's limit, a 429) leave it waiting; Zoho down or
+        not reachable is tried again after a growing wait, its note "Waiting for Zoho Books…"; anything else (Zoho
+        refusing the data) is an error, tried again later each time."""
+        from ..services.client import limited, unavailable
+        noted = self.with_context(mtbg_zoho_noted=True)  # (the exception says it: its text is not looked at again)
+        if limited(error):
+            return noted._mtbg_set(record, system, kind, state='waiting',
+                                   error=self._mtbg_waiting_note(system, error), **vals)
+        if unavailable(error):
+            return noted._mtbg_set(record, system, kind, state='error',
+                                   error=self._mtbg_waiting_note(system, error), **vals)
+        return noted._mtbg_set(record, system, kind, state='error', error=str(error)[:500], **vals)
+
+    @api.model
+    def _mtbg_waiting_note(self, system, error):
+        """The note of a reference waiting for Zoho to answer again."""
+        label = dict(SYSTEMS).get(system) or 'Zoho'
+        return _("Waiting for %(app)s: sent by itself once it answers again (%(why)s).", app=label,
+                 why=str(error)[:300])[:500]
+
+    def _mtbg_failed(self, error):
+        """``_mtbg_set_failed`` on these references themselves (one whose record is gone: a deletion to send)."""
+        from ..services.client import limited, unavailable
+        for ref in self:
+            if limited(error):
+                ref.write({'state': 'waiting', 'error': ref._mtbg_waiting_note(ref.system, error), 'retry_count': 0,
+                           'retry_after': False})
+                continue
+            count = (ref.retry_count or 0) + 1
+            ref.write({'state': 'error', 'retry_count': count,
+                       'error': ref._mtbg_waiting_note(ref.system, error) if unavailable(error) else str(error)[:500],
+                       'retry_after': fields.Datetime.now() + timedelta(hours=min(2 ** (count - 1), RETRY_MAX_HOURS))})
+        return self
+
+    def _mtbg_note_waiting(self, error):
+        """A run stopped (the day's calls used up): the waiting references it did not reach say why (their state and
+        tries untouched; a note they have, e.g. "Writes allowed", kept)."""
+        waiting = self.filtered(lambda r: r.state == 'waiting' and not r.error)
+        for system in set(waiting.mapped('system')):
+            waiting.filtered(lambda r: r.system == system).write({'error': self._mtbg_waiting_note(system, error)})
+        return self
 
     @api.model
     def _mtbg_records(self, system, kind, model, zoho_id):

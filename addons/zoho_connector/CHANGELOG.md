@@ -2,6 +2,31 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.12 · 2026-12-16
+- **Zoho not answering never stops anyone's work** (owner, 2026-12-16: "the Zoho API call never stops the system from
+  operating ever again"). Zoho not answering — the day's limit, any other 429, a 5xx, a timeout or no network, the
+  OAuth server not answering, the linked site not answering — is now `ZohoUnavailable` (a `ZohoError`;
+  `ZohoLimitReached` is one); `unavailable(error)` tells it from Zoho refusing the data, `limited(error)` the calls
+  refused for now (the day's limit, a 429), from an exception or an error kept as text (Invoicing's day's limit
+  included).
+- **References, for every extension at once**: a reference marked as an error (`_mtbg_set(..., state='error')`) with
+  such a text is kept **waiting** while calls are refused (the next run sends it; nothing is called while the day's
+  limit lasts; no try counted), and its note says "Waiting for Zoho Books: sent by itself once it answers again
+  (…)"; Zoho down or not reachable keeps its growing wait (1, 2, 4… hours: no call wasted on every run) with the same
+  note. A refusal of the data is an error as before. New: `mtbg.zoho.ref._mtbg_set_failed(record, app, kind, error)`
+  and `_mtbg_failed(error)` (the same from an exception), `_mtbg_note_waiting(error)` (a stopped run's waiting
+  references say why), `Zoho(...).blocked` / `.blocked_error()`.
+- Expenses recorded in Odoo (the shop's purchases, shipping receipts): the same, and while the day's calls are used
+  up the run stops at once, the expenses it did not reach noting why (before: every expense of the run was marked
+  Error). A deletion to send waits the same way.
+- Zoho Books' currencies are kept (`zoho_connector.books_currencies`, read again once a day): no call for them on each
+  expense sent, and the kept list when Zoho Books does not answer.
+- Vendor contacts made here: any time Zoho Books does not answer stops the run (before: only the day's limit), the
+  vendors left waiting.
+- A site using a linked site's Zoho login: the day's limit there (Site Link Connector 0.2.10 says it, with until when;
+  an older one in its text) blocks this site too, so its runs stop instead of asking the link for each record; the
+  link not answering is `ZohoUnavailable`.
+
 ## 19.0.0.3.11 · 2026-12-16
 - **Vendor bills: only on the button** (owner, 2026-12-16: "we had 2 vendor bills in the last year"). Opening a
   vendor's page calls nothing: its Bills section lists the copies kept in Odoo, and **Load bills from Zoho** reads
