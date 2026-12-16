@@ -1,0 +1,83 @@
+// Odoo's own read-only lists: the Table / Cards switch and the cards (list_cards.js)
+.o_list_renderer {
+    > .mtbg_list_switch {
+        display: flex;
+        width: max-content;
+        margin: .35rem .5rem .35rem auto;
+
+        .btn { min-height: 2rem; padding: .15rem .7rem; }
+    }
+
+    &[data-mtbg-mode="cards"] {
+        > table.o_list_table {
+            display: block;
+            background: transparent;
+
+            > thead, > tfoot { display: none !important; }
+
+            > tbody {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+                gap: .5rem;
+                padding: .5rem;
+            }
+
+            tr.o_data_row {
+                display: flex;
+                flex-direction: column;
+                border: 1px solid var(--bs-border-color, #dee2e6);
+                border-radius: .5rem;
+                background: var(--bs-body-bg, #fff) !important;
+                padding: .5rem .75rem;
+                cursor: pointer;
+
+                &:hover { border-color: var(--bs-primary, #714b67); }
+
+                > td {
+                    display: flex !important;
+                    align-self: stretch;
+                    justify-content: space-between;
+                    align-items: baseline;
+                    min-width: 0;
+                    gap: .75rem;
+                    border: 0 !important;
+                    padding: .05rem 0 !important;
+                    white-space: normal !important;
+                    max-width: none !important;
+                    width: 100% !important;
+                    height: auto !important;
+
+                    background: transparent !important;
+                    box-shadow: none !important;
+
+                    > * { min-width: 0; overflow-wrap: anywhere; }
+
+                    // the selector, the open button and empty values: not on a card
+                    &.o_list_record_selector, &.o_list_record_remove, &.o_list_record_open_form_view,
+                    &:empty, &[data-mtbg-empty] { display: none !important; }
+                    text-align: right;
+                    font-size: .875rem;
+
+                    &::before {
+                        content: attr(data-mtbg-label);
+                        color: var(--bs-secondary-color, #6c757d);
+                        text-align: left;
+                        flex-shrink: 0;
+                    }
+                }
+
+                // the first visible column: the card's title
+                > td.o_data_cell:first-of-type, > td.o_list_record_selector + td.o_data_cell {
+                    font-size: 1rem;
+                    font-weight: 600;
+                    text-align: left;
+
+                    &::before { content: none; }
+                }
+            }
+
+            tr:not(.o_data_row) { display: none; }  // the filler rows of a short list
+            tr.o_group_header { display: flex; }
+        }
+    }
+}

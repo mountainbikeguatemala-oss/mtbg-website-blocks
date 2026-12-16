@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mtbg_backend_ui.MtbgTable">
+        <div class="mtbg_table" t-att-data-mode="state.mode">
+            <div class="mtbg_table_top">
+                <h3 t-if="props.title" class="mtbg_table_title"><t t-esc="props.title"/>
+                    <span class="mtbg_table_count" t-esc="props.rows.length"/></h3>
+                <t t-slot="actions"/>
+                <div t-if="props.rows.length" class="mtbg_table_switch btn-group btn-group-sm" role="group" aria-label="View">
+                    <button type="button" t-attf-class="btn btn-outline-secondary {{state.mode === 'table' ? 'active' : ''}}"
+                            t-att-aria-pressed="state.mode === 'table'" t-on-click="() => this.setMode('table')"
+                            t-esc="labels.table"/>
+                    <button type="button" t-attf-class="btn btn-outline-secondary {{state.mode === 'cards' ? 'active' : ''}}"
+                            t-att-aria-pressed="state.mode === 'cards'" t-on-click="() => this.setMode('cards')"
+                            t-esc="labels.cards"/>
+                </div>
+            </div>
+            <!-- the table -->
+            <div t-if="props.rows.length and state.mode === 'table'" class="mtbg_table_box">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th t-foreach="props.columns" t-as="col" t-key="col.key"
+                                   t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/></tr></thead>
+                    <tbody>
+                        <tr t-foreach="props.rows" t-as="row" t-key="rowKey(row, row_index)"
+                            t-attf-class="{{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}}"
+                            t-on-click="() => this.open(row)">
+                            <td t-foreach="props.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
+                                <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[col.key]"/></t>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot t-if="props.total"><tr>
+                        <td t-foreach="props.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}"
+                            t-esc="props.total[col.key] or ''"/>
+                    </tr></tfoot>
+                </table>
+            </div>
+            <!-- the cards -->
+            <div t-if="props.rows.length and state.mode === 'cards'" class="mtbg_table_cards">
+                <t t-set="cp" t-value="parts"/>
+                <div t-foreach="props.rows" t-as="row" t-key="rowKey(row, row_index)"
+                     t-attf-class="mtbg_table_card {{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}}"
+                     t-att-role="canOpen(row) ? 'link' : null" t-on-click="() => this.open(row)">
+                    <img t-if="cp.image and src(row[cp.image.key])" class="mtbg_table_card_image"
+                         t-att-src="src(row[cp.image.key])" loading="lazy" alt=""/>
+                    <div class="mtbg_table_card_body">
+                        <div class="mtbg_table_card_head">
+                            <div class="mtbg_table_card_titles">
+                                <div t-if="cp.title" class="mtbg_table_card_title">
+                                    <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[cp.title.key]"/></t>
+                                </div>
+                                <div t-if="cp.subtitle" class="mtbg_table_card_subtitle">
+                                    <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[cp.subtitle.key]"/></t>
+                                </div>
+                            </div>
+                            <div class="mtbg_table_card_side">
+                                <div t-if="cp.amount" class="mtbg_table_card_amount" t-esc="cell(row[cp.amount.key]).text"/>
+                                <t t-if="cp.status">
+                                    <t t-set="st" t-value="cell(row[cp.status.key])"/>
+                                    <span t-if="st.text" t-attf-class="mtbg_table_badge is-{{st.level or 'muted'}}" t-esc="st.text"/>
+                                </t>
+                            </div>
+                        </div>
+                        <dl t-if="cp.fields.length" class="mtbg_table_card_fields">
+                            <t t-foreach="cp.fields" t-as="col" t-key="col.key">
+                                <t t-set="c" t-value="cell(row[col.key])"/>
+                                <t t-if="c.text !== '' and c.text !== false and c.text !== null">
+                                    <dt t-esc="col.label"/>
+                                    <dd t-attf-class="is-{{col.kind or 'text'}}">
+                                        <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[col.key]"/></t>
+                                    </dd>
+                                </t>
+                            </t>
+                        </dl>
+                    </div>
+                </div>
+                <dl t-if="props.total and moneyTotals().length" class="mtbg_table_card_fields mtbg_table_card_total">
+                    <t t-foreach="moneyTotals()" t-as="col" t-key="col.key">
+                        <dt t-esc="col.label"/><dd class="is-money" t-esc="props.total[col.key]"/>
+                    </t>
+                </dl>
+            </div>
+            <div t-if="!props.rows.length" class="mtbg_table_empty" t-esc="props.empty or 'None'"/>
+        </div>
+    </t>
+
+    <!-- one cell: a badge, a record link, a URL, a thumbnail or the text -->
+    <t t-name="mtbg_backend_ui.MtbgTableCell">
+        <t t-set="c" t-value="cell(value)"/>
+        <t t-if="c.level and c.text"><span t-attf-class="mtbg_table_badge is-{{c.level}}" t-esc="c.text"/></t>
+        <a t-elif="c.open and c.text" t-att-href="href(c.open)" class="mtbg_table_link"
+           t-on-click="(ev) => this.openCell(ev, c)" t-esc="c.text"/>
+        <a t-elif="c.url and c.text" t-att-href="c.url" class="mtbg_table_link" t-on-click="followCell" t-esc="c.text"/>
+        <img t-elif="c.src" t-att-src="c.src" class="mtbg_table_thumb" loading="lazy" alt=""/>
+        <t t-else="" t-esc="c.text"/>
+    </t>
+</templates>

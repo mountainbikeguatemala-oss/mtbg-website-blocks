@@ -15,11 +15,12 @@ import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { RecordCard } from "@mtbg_backend_ui/record_card/record_card";
 import { Donut } from "@mtbg_backend_ui/donut/donut";
+import { MtbgTable } from "@mtbg_backend_ui/mtbg_table/mtbg_table";
 import { getUserPref, setUserPref } from "@mtbg_backend_ui/user_prefs/user_prefs";
 
 export class RecordSections extends Component {
     static template = "mtbg_backend_ui.RecordSections";
-    static components = { RecordCard, Donut };
+    static components = { RecordCard, Donut, MtbgTable };
     static props = ["*"];
 
     setup() {
@@ -178,14 +179,9 @@ export class RecordSections extends Component {
         return value && typeof value === "object" ? value : { text: value ?? "" };
     }
 
-    /** A table row as a card on phones (owner, 2026-11-02: "Table should be card on mobile"): its headline (the first
-     * money column, else the first column), its badge (the first status column), the other columns as label / value
-     * rows. */
-    cardParts(block) {
-        const status = block.columns.find((c) => c.kind === "status");
-        const head = block.columns.find((c) => c.kind === "money") || block.columns.find((c) => c !== status);
-        const rest = block.columns.filter((c) => c !== head && c !== status);
-        return { head, status, rest };
+    /** A table's key (its Table / Cards choice is kept per table): the model, the section, the block. */
+    tableKey(section, block, index) {
+        return `rs.${this.props.record.resModel}.${section.key}.${block.key || block.title || index}`;
     }
 }
 

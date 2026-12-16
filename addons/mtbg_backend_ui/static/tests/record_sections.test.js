@@ -53,7 +53,16 @@ test("mtbg_record_sections: figures, a donut, table links and buttons", async ()
     expect(queryAll(".o_mtbg_donut_slice")[2]).toHaveClass("mtbg_tone-green");
     expect(queryAllTexts(".o_mtbg_donut_legend li .text-muted.small")).toEqual(["10%", "30%", "60%"]);
     // a cell with a url is a link
-    expect("table .mtbg_rs_link").toHaveAttribute("href", "tel:555-0100");
+    expect("table .mtbg_table_link").toHaveAttribute("href", "tel:555-0100");
+    // Table / Cards: the table on a desktop; Cards made of its columns (no card declared), the choice remembered
+    expect(".mtbg_table_switch button.active").toHaveText("Table");
+    await click(".mtbg_table_switch button:last-child");
+    await animationFrame();
+    expect(".mtbg_table table").toHaveCount(0);
+    expect(".mtbg_table_card_title").toHaveText("Lee Sample");
+    expect(".mtbg_table_card_fields dt").toHaveText("Phone");
+    expect(".mtbg_table_card .mtbg_table_link").toHaveAttribute("href", "tel:555-0100");
+    expect(window.localStorage.getItem("mtbg_table.rs.x.job.contacts.0")).toBe("cards");
     // a button calls its method on the record
     await click(".mtbg_rs_actions button");
     await animationFrame();

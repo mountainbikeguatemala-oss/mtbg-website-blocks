@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mtbg_backend_ui.HtmlTablesField">
+        <div class="mtbg_html_tables w-100" t-ref="body"/>
+    </t>
+</templates>

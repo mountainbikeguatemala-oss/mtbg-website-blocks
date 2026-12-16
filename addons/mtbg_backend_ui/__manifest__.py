@@ -1,6 +1,6 @@
 {
     'name': 'Admin Interface',
-    'version': '19.0.0.5.1',
+    'version': '19.0.0.6.0',
     # where the updater gets it (the universal repo; owner, 2026-11-11: the one admin module, from Tours Core 0.7.0)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -46,6 +46,8 @@ Who may change boards, cards, settings pages and texts: administrators (a suite 
             'mtbg_backend_ui/static/src/user_prefs/*',
             'mtbg_backend_ui/static/src/text_setting/*',
             'mtbg_backend_ui/static/src/record_card/*',
+            # every table: Table / Cards (0.6.0; before the pages that use it)
+            'mtbg_backend_ui/static/src/mtbg_table/*',
             # a record page's sections (from Tours Core, 0.4.0) and their donut
             'mtbg_backend_ui/static/src/donut/*',
             'mtbg_backend_ui/static/src/record_sections/*',

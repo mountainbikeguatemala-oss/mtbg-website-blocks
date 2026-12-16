@@ -39,64 +39,13 @@
                         </t>
                     </dl>
                     <!-- a table -->
+                    <!-- a table: Table / Cards (0.6.0, the kit's one table; the block may declare its card) -->
                     <div t-elif="block.type === 'table'" class="mtbg_rs_table">
-                        <h3 t-if="block.title" class="mtbg_rs_subtitle"><t t-esc="block.title"/>
-                            <span class="mtbg_rs_count" t-esc="block.rows.length"/></h3>
-                        <!-- desktop: the table; phones: a card per row (below) -->
-                        <table t-if="block.rows.length" class="table table-sm align-middle mb-0 d-none d-md-table">
-                            <thead><tr><th t-foreach="block.columns" t-as="col" t-key="col.key"
-                                           t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/></tr></thead>
-                            <tbody>
-                                <tr t-foreach="block.rows" t-as="row" t-key="row_index" t-att-class="{'is-open': row._open}"
-                                    t-on-click="() => this.openRow(row)" t-att-title="row._open ? 'Open' : ''">
-                                    <td t-foreach="block.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
-                                        <t t-set="c" t-value="cell(row[col.key])"/>
-                                        <span t-if="col.kind === 'status' and c.text" t-attf-class="mtbg_rs_badge is-{{c.level or 'muted'}}" t-esc="c.text"/>
-                                        <a t-elif="c.open and c.text" t-att-href="recordHref(c.open)" class="mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, c)" t-esc="c.text"/>
-                                        <a t-elif="c.url and c.text" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
-                                        <t t-else="" t-esc="c.text"/>
-                                    </td>
-                                </tr>
-                            </tbody>
-                            <tfoot t-if="block.total"><tr>
-                                <td t-foreach="block.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}" t-esc="block.total[col.key] or ''"/>
-                            </tr></tfoot>
-                        </table>
-                        <div t-if="block.rows.length" class="mtbg_rs_tcards d-md-none">
-                            <t t-set="parts" t-value="cardParts(block)"/>
-                            <div t-foreach="block.rows" t-as="row" t-key="row_index" class="mtbg_rs_tcard"
-                                 t-att-class="{'is-open': row._open}" t-on-click="() => this.openRow(row)">
-                                <div class="mtbg_rs_tcard_head">
-                                    <t t-set="hc" t-value="cell(row[parts.head.key])"/>
-                                    <a t-if="hc.open and hc.text" t-att-href="recordHref(hc.open)" class="mtbg_rs_tcard_title mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, hc)" t-esc="hc.text"/>
-                                    <span t-else="" class="mtbg_rs_tcard_title" t-esc="hc.text"/>
-                                    <t t-if="parts.status">
-                                        <t t-set="st" t-value="cell(row[parts.status.key])"/>
-                                        <span t-if="st.text" t-attf-class="mtbg_rs_badge is-{{st.level or 'muted'}}" t-esc="st.text"/>
-                                    </t>
-                                </div>
-                                <dl class="mtbg_rs_tcard_rows">
-                                    <t t-foreach="parts.rest" t-as="col" t-key="col.key">
-                                        <t t-set="c" t-value="cell(row[col.key])"/>
-                                        <t t-if="c.text !== '' and c.text !== false">
-                                            <dt t-esc="col.label"/>
-                                            <dd t-attf-class="is-{{col.kind or 'text'}}">
-                                                <a t-if="c.open" t-att-href="recordHref(c.open)" class="mtbg_rs_link" t-on-click="(ev) => this.openCell(ev, c)" t-esc="c.text"/>
-                                                <a t-elif="c.url" t-att-href="c.url" class="mtbg_rs_link" t-on-click="followCell" t-esc="c.text"/>
-                                                <t t-else="" t-esc="c.text"/></dd>
-                                        </t>
-                                    </t>
-                                </dl>
-                            </div>
-                            <dl t-if="block.total" class="mtbg_rs_tcard_rows mtbg_rs_tcard_total">
-                                <t t-foreach="block.columns" t-as="col" t-key="col.key">
-                                    <t t-if="block.total[col.key] and col.kind === 'money'">
-                                        <dt t-esc="col.label"/><dd class="is-money" t-esc="block.total[col.key]"/>
-                                    </t>
-                                </t>
-                            </dl>
-                        </div>
-                        <div t-if="!block.rows.length" class="mtbg_rs_empty" t-esc="block.empty or 'None'"/>
+                        <MtbgTable tableKey="tableKey(section, block, block_index)" columns="block.columns"
+                                   rows="block.rows" card="block.card or undefined" total="block.total or undefined"
+                                   empty="block.empty or 'None'" title="block.title or undefined"
+                                   onOpen="(row) => this.openRow(row)" onOpenCell="(ev, c) => this.openCell(ev, c)"
+                                   hrefFor="(open) => this.recordHref(open)"/>
                     </div>
                     <!-- record cards, side by side (past ones greyer, after a line) -->
                     <div t-elif="block.type === 'cards'" class="mtbg_rs_cards">
