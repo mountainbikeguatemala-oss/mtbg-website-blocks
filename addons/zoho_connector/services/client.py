@@ -16,6 +16,12 @@ allowed; refused with ``ZohoWriteBlocked`` otherwise). Every write and every fai
 Calls are paced (``mtbg_tours.zoho_rate_limit`` per minute and app, default 90: Zoho Books allows 100) and retried
 with a growing wait when Zoho says "too many requests" (any call) or fails on its side (GET only: a write is never
 sent twice).
+
+A 429 for the day's limit (Zoho code 45) stops the app's calls for an hour (``BLOCK_SECONDS``): every later
+request of that app raises ``ZohoLimitReached`` without calling Zoho until ``zoho_connector.<app>_blocked_until``
+(UTC, a system parameter, so every worker sees it; also kept in this process, as the transaction that set it may
+not see its own parameter). An hour, not "until midnight": Zoho's day may not be ours, and one call an hour once the
+hour is over costs at most 24 calls a day. A call made by the linked site (``_via_request``) is checked there.
 """
 import base64
 import collections
@@ -37,7 +43,10 @@ _logger = logging.getLogger(__name__)
 TIMEOUT = 30
 RETRIES = 3
 RATE_LIMIT = 90
+BLOCK_SECONDS = 3600  # the day's calls used up: no call to that app for an hour, then one call to check again
+BLOCKED_PARAM = 'zoho_connector.%s_blocked_until'
 _sleep = time.sleep  # tests replace it
+_blocked = {}  # (db, app) -> time.time() until which the app is not called (this process)
 
 
 def _daily_limit(res):
@@ -126,6 +135,10 @@ def exchange_grant_code(accounts_url, client_id, client_secret, code):
                  'invalid_client_secret': "The Client Secret is wrong."}
         raise ZohoError(hints.get(error, f"Zoho refused the code: {error}"))
     return data
+
+
+class ZohoLimitReached(ZohoError):
+    """The organization's calls for the day are used up (Zoho code 45): nothing sent until the block ends."""
 
 
 class ZohoWriteBlocked(ZohoError):
@@ -236,6 +249,40 @@ class Zoho:
                 wait = 60 - (now - calls[0]) + 0.05
             _sleep(wait)
 
+    # ------------------------------------------------------------------ the day's limit
+    def _blocked_until(self):
+        """time.time() until which this app is not called (0: not blocked)."""
+        until = _blocked.get((self.env.cr.dbname, self.app), 0)
+        try:
+            until = max(until, float(self.icp.get_param(BLOCKED_PARAM % self.app) or 0))
+        except ValueError:
+            pass
+        return until if until > time.time() else 0
+
+    def _check_blocked(self, method, path):
+        until = self._blocked_until()
+        if until:
+            when = time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(until))
+            raise ZohoLimitReached(f"{self.spec['label']}: the day's calls are used up; {method} {path} not sent "
+                                   f"(no call before {when})")
+
+    def _block(self):
+        """The day's limit reached: this app is not called for ``BLOCK_SECONDS``. The parameter is written on a
+        cursor of its own, so a rolled-back sync keeps it."""
+        until = time.time() + BLOCK_SECONDS
+        _blocked[(self.env.cr.dbname, self.app)] = until
+        key, value = BLOCKED_PARAM % self.app, str(int(until))
+        _logger.warning("%s: the day's calls are used up; no call before %s UTC", self.spec['label'],
+                        time.strftime('%Y-%m-%d %H:%M', time.gmtime(until)))
+        try:
+            if odoo.modules.module.current_test:
+                self.icp.set_param(key, value)
+                return
+            with self.env.registry.cursor() as cr:
+                api.Environment(cr, SUPERUSER_ID, {})['ir.config_parameter'].set_param(key, value)
+        except Exception as e:  # the process still remembers it
+            _logger.warning("Zoho block not saved (%s): %s", e, key)
+
     def _url(self, path):
         api_url = self._param('zoho_api_url', 'https://www.zohoapis.com').rstrip('/')
         base = self.spec['base'](api_url, _domain(self._param('zoho_accounts_url')), self.org_id)
@@ -259,7 +306,8 @@ class Zoho:
         if method != 'GET' and not self.writes:
             raise ZohoWriteBlocked(f"{self.spec['label']}: writes are off ({method} {path} not sent)")
         if self.via:
-            return self._via_request(method, path, params, json, files, record)
+            return self._via_request(method, path, params, json, files, record)  # its own block, there
+        self._check_blocked(method, path)
         params, headers = dict(params or {}), {}
         where, name = self.spec['org_in']
         if where == 'query':
@@ -285,6 +333,7 @@ class Zoho:
             retry = status == 429 or (status >= 500 and method == 'GET')
             if status == 429 and _daily_limit(res):
                 retry = False  # the organization's calls for the day are used up: waiting seconds won't help
+                self._block()
             if retry and attempt < RETRIES:
                 try:
                     wait = float(res.headers.get('Retry-After') or 0)
@@ -303,6 +352,8 @@ class Zoho:
             text = f"{self.spec['label']} {method} {path}: {status} {code} {message}".strip()
             if (status == 401 and 'SCOPE' in f"{code} {message}".upper()) or str(code) == '57':
                 raise ZohoScopeError(text)
+            if status == 429 and str(code) == '45':
+                raise ZohoLimitReached(text)
             raise ZohoError(text)
         return body
 
@@ -339,6 +390,7 @@ class Zoho:
             raise ZohoError(f"{self.spec['label']} is off or not connected")
         if self.via:
             raise ZohoError(f"{self.spec['label']}: files are not read through a linked site ({path})")
+        self._check_blocked('GET', path)
         params, headers = dict(params or {}), {}
         where, name = self.spec['org_in']
         if where == 'query':
@@ -357,6 +409,9 @@ class Zoho:
                     continue
                 self._log('GET', path, 0, False, f"{e}", started, None)
                 raise ZohoError(f"{self.spec['label']} GET {path} failed: {e}") from e
+            if res.status_code == 429 and _daily_limit(res):
+                self._block()
+                break
             if (res.status_code == 429 or res.status_code >= 500) and attempt < RETRIES:
                 _sleep(2 ** attempt)
                 continue

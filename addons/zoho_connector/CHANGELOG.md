@@ -2,6 +2,17 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'zoho_connector-*'`.
 
+## 19.0.0.3.10 · 2026-12-16
+- **Zoho Books' day's limit stops the calls.** A 429 for the day's limit (Zoho code 45) now blocks that Zoho app for
+  an hour: every later call raises at once, without reaching Zoho, until `zoho_connector.<app>_blocked_until` (UTC,
+  a system parameter written on its own cursor, so every worker and a rolled-back sync see it). Then one call checks
+  again: at most 24 calls a day while the limit lasts, whatever Zoho's day is. Receipt downloads too. A site using a
+  linked site's Zoho login is blocked by that site.
+- Vendor contacts that failed to reach Zoho Books are tried again after a growing wait (1, 2, 4… hours, at most a
+  day), as the expenses, not on every run; the day's limit stops the run, the vendors left waiting.
+- Import & Sync from Zoho Books: an expense Odoo sent itself (its reference, or one of its lines') is skipped before
+  it is read: no GET expenses/{id} for it.
+
 ## 19.0.0.3.9 · 2026-12-16
 - **Vendor bills on demand, no job** (owner, 2026-12-16: "We hardly ever use vendor bills… sync vendor bills on demand
   on each page for vendor"). The hourly "Zoho Books: vendor bills (copies)" job is removed (the migration deletes

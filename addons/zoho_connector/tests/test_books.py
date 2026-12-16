@@ -1,7 +1,9 @@
 """Zoho Books expenses (Import & Sync) and the vendors' Zoho Books link, on the connector alone (0.2.0): no other
 extension is needed; Zoho is never called (every request is a mock)."""
+from datetime import timedelta
 from unittest.mock import patch
 
+from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
@@ -73,6 +75,7 @@ class TestBooksExpenses(ZohoCase):
         self.assertEqual((run.expense_total, run.expense_done, run.skipped_count), (2, 2, 1),
                          "the other category's expense never read; the one Odoo sent skipped")
         self.assertNotIn(('GET', 'expenses/ZZ_E3'), calls)
+        self.assertNotIn(('GET', 'expenses/ZZ_E2'), calls, "one Odoo sent: known by its reference, not read")
         self.assertEqual({m for m, _p in calls}, {'GET'}, "read only")
         self.assertEqual(run.review_ids.mapped('zoho_line_id'), ['ZZ_E1:L1'])
         self.assertEqual((run.review_ids.amount, run.review_ids.vendor), (150.0, 'Gas station'))
@@ -84,6 +87,37 @@ class TestBooksExpenses(ZohoCase):
         self.assertFalse(run.review_ids)
         settings = self.env['res.config.settings'].create({})
         self.assertIn('Fuel', settings.mtbg_zoho_expenses_sync_info)
+
+    def test_sent_lines_not_read_in_the_hourly_sync(self):
+        """The hourly sync: an expense whose line Odoo sent (``<expense>:<line>``) is skipped without its GET; the
+        others are read as before."""
+        self.switch('books')
+        account = self.Account.create({'zoho_account_id': 'ZZ_A1', 'name': 'Fuel', 'sync': True})
+        ICP = self.env['ir.config_parameter']
+        ICP.set_param('mtbg_tours.zoho_books_expenses_first_sync', '2026-11-01 00:00:00')
+        ICP.set_param('mtbg_tours.zoho_books_expenses_last_sync', '2026-11-01 00:00:00')
+        partner = self.env['res.partner'].create({'name': 'ZZ unit'})
+        Ref = self.env['mtbg.zoho.ref']
+        Ref._mtbg_set(partner, 'books', 'vehicle_expense_out', state='done', zoho_id='ZZ_E4:L9')
+        Ref._mtbg_set(partner, 'books', 'project', state='done', zoho_id='ZZ_E5')  # not a sent expense kind
+        request, calls = books_answers({
+            'expenses': {'expenses': [
+                {'expense_id': 'ZZ_E4', 'account_id': 'ZZ_A1', 'account_name': 'Fuel'},
+                {'expense_id': 'ZZ_E5', 'account_id': 'ZZ_A1', 'account_name': 'Fuel'},
+                {'expense_id': 'ZZ_E40', 'account_id': 'ZZ_A1', 'account_name': 'Fuel'}]},
+            'expenses/ZZ_E5': {'expense': {'expense_id': 'ZZ_E5', 'line_items': [
+                {'line_item_id': 'L1', 'account_id': 'ZZ_A1', 'amount': 5}]}},
+            'expenses/ZZ_E40': {'expense': {'expense_id': 'ZZ_E40', 'line_items': [
+                {'line_item_id': 'L2', 'account_id': 'ZZ_A1', 'amount': 7}]}},
+        })
+        Account = type(account)
+        with patch.object(zoho_client.requests, 'request', side_effect=request), \
+                patch.object(Account, '_mtbg_import_line', autospec=True, return_value=('created', '')):
+            counts = self.Run._mtbg_sync_changes()
+        self.assertEqual(counts, {'created': 2, 'updated': 0, 'skipped': 1})
+        self.assertNotIn(('GET', 'expenses/ZZ_E4'), calls)
+        self.assertIn(('GET', 'expenses/ZZ_E5'), calls)
+        self.assertIn(('GET', 'expenses/ZZ_E40'), calls, "another expense whose id starts the same is read")
 
     def test_only_zoho_managers_import(self):
         account = self.Account.create({'zoho_account_id': 'ZZ_A9', 'name': 'Nine'})
@@ -131,6 +165,42 @@ class TestVendors(ZohoCase):
         ref = Ref._mtbg_find(partner, 'books', 'vendor_out')
         self.assertEqual(ref.state, 'waiting', "writes off: it waits")
         self.assertFalse(partner.mtbg_zoho_vendor_id)
+
+    def test_vendor_errors_wait_for_their_retry(self):
+        """A vendor that failed is tried again after its wait (1, 2, 4… hours), not on every run."""
+        self.switch('books', writes=True)
+        partner = self.env['res.partner'].create({'name': 'ZZ Refused Vendor', 'is_company': True})
+        Ref = self.env['mtbg.zoho.ref']
+        Ref._mtbg_set(partner, 'books', 'vendor_out', state='waiting')
+        refused = answer(400, {'code': 3062, 'message': 'Refused'})
+        books = zoho_client.Zoho(self.env, 'books')
+        with patch.object(zoho_client.requests, 'request', return_value=refused) as req:
+            self.env['res.partner']._mtbg_zoho_push_vendors(books)
+            ref = Ref._mtbg_find(partner, 'books', 'vendor_out')
+            self.assertEqual((ref.state, ref.retry_count), ('error', 1))
+            self.assertTrue(ref.retry_after)
+            sent = req.call_count
+            self.env['res.partner']._mtbg_zoho_push_vendors(books)
+            self.assertEqual(req.call_count, sent, "not due yet: no call")
+        ref.retry_after = fields.Datetime.now() - timedelta(minutes=1)
+        request, calls = books_answers({'contacts': {'contacts': [], 'contact': {'contact_id': 'ZZ_V7'}}})
+        with patch.object(zoho_client.requests, 'request', side_effect=request):
+            self.env['res.partner']._mtbg_zoho_push_vendors(books)
+        self.assertEqual((ref.state, ref.zoho_id), ('done', 'ZZ_V7'), "due: tried again")
+
+    def test_vendors_stop_at_the_days_limit(self):
+        self.switch('books', writes=True)
+        Ref = self.env['mtbg.zoho.ref']
+        partners = self.env['res.partner'].create([{'name': f'ZZ Limit Vendor {i}', 'is_company': True}
+                                                   for i in range(3)])
+        for partner in partners:
+            Ref._mtbg_set(partner, 'books', 'vendor_out', state='waiting')
+        spent = answer(429, {'code': 45, 'message': 'limit'})
+        with patch.object(zoho_client.requests, 'request', return_value=spent) as req:
+            self.env['res.partner']._mtbg_zoho_push_vendors(zoho_client.Zoho(self.env, 'books'))
+        self.assertEqual(req.call_count, 1, "the run stops at the first refusal")
+        self.assertEqual(set(Ref.browse([Ref._mtbg_find(p, 'books', 'vendor_out').id for p in partners])
+                             .mapped('state')), {'waiting'}, "the vendors as they were")
 
     def test_no_vendor_tick_nothing_queued(self):
         if 'mtbg_is_vendor' in self.env['res.partner']._fields:

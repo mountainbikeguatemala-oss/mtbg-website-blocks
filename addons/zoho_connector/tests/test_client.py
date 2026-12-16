@@ -5,7 +5,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.zoho_connector.services import client as zoho_client
-from odoo.addons.zoho_connector.services.client import Zoho, ZohoError, ZohoWriteBlocked
+from odoo.addons.zoho_connector.services.client import Zoho, ZohoError, ZohoLimitReached, ZohoWriteBlocked
 
 
 def answer(status=200, body=None, headers=None):
@@ -24,6 +24,7 @@ class ZohoCase(TransactionCase):
         ICP = cls.env['ir.config_parameter']
         # a neutral connection: a copy of a site may hold real values
         ICP.search([('key', '=like', 'mtbg\\_tours.zoho\\_%')]).unlink()
+        ICP.search([('key', '=like', 'zoho\\_connector.%\\_blocked\\_until')]).unlink()
         for key, value in {'zoho_client_id': 'cid', 'zoho_client_secret': 'secret', 'zoho_refresh_token': 'refresh',
                            'zoho_org_id': 'ORG_BOOKS', 'zoho_expense_org_id': 'ORG_EXP', 'zoho_shifts_org_id': 'ORG_SH',
                            }.items():
@@ -37,6 +38,8 @@ class ZohoCase(TransactionCase):
         self.sleep = sleep.start()
         self.addCleanup(sleep.stop)
         zoho_client._calls.clear()
+        zoho_client._blocked.clear()
+        self.addCleanup(zoho_client._blocked.clear)
 
     def switch(self, app, on=True, writes=False):
         ICP = self.env['ir.config_parameter']
@@ -119,6 +122,61 @@ class TestZohoClient(ZohoCase):
                 self.assertRaisesRegex(ZohoError, '10,000'):
             books.request('GET', 'bills')
         self.assertEqual(req.call_count, 1, "the day's calls are used up: no retry")
+
+    def test_daily_limit_blocks_the_app(self):
+        """The day's calls used up: no call to that app for an hour (none sent, every worker told), then one again."""
+        self.switch('books')
+        self.switch('expense')
+        books = Zoho(self.env, 'books')
+        spent = answer(429, {'code': 45, 'message': 'exceeded the maximum call rate limit of 10,000'})
+        with patch.object(zoho_client.requests, 'request', side_effect=[spent]) as req:
+            try:  # not assertRaises: it rolls back to a savepoint (as a failed sync does; the block has its own cursor)
+                books.request('GET', 'expenses')
+            except ZohoLimitReached:
+                pass
+            else:
+                self.fail("the day's limit raises")
+            self.assertEqual(req.call_count, 1)
+            with self.assertRaisesRegex(ZohoLimitReached, 'not sent'):
+                Zoho(self.env, 'books').request('GET', 'contacts')
+            self.assertIn('used up', Zoho(self.env, 'books').probe()['message'])
+            self.assertEqual(req.call_count, 1, "blocked: no call reaches Zoho")
+        until = float(self.env['ir.config_parameter'].get_param('zoho_connector.books_blocked_until'))
+        self.assertAlmostEqual(until, zoho_client.time.time() + zoho_client.BLOCK_SECONDS, delta=60)
+        zoho_client._blocked.clear()  # another worker: the parameter alone blocks it
+        with patch.object(zoho_client.requests, 'request') as req, self.assertRaises(ZohoLimitReached):
+            books.request('GET', 'contacts')
+        self.assertFalse(req.called)
+        with patch.object(zoho_client.requests, 'request', return_value=answer()) as req:
+            Zoho(self.env, 'expense').request('GET', 'expensereports')
+        self.assertEqual(req.call_count, 1, "another app is not blocked")
+        self.env['ir.config_parameter'].set_param('zoho_connector.books_blocked_until',
+                                                  str(int(zoho_client.time.time()) - 1))  # the hour over
+        with patch.object(zoho_client.requests, 'request', return_value=answer()) as req:
+            books.request('GET', 'contacts')
+        self.assertEqual(req.call_count, 1, "the hour over: called again")
+
+    def test_daily_limit_on_a_download(self):
+        self.switch('books')
+        spent = answer(429, {'code': 45, 'message': 'limit'}, {'Content-Type': 'application/json'})
+        with patch.object(zoho_client.requests, 'get', return_value=spent) as get:
+            with self.assertRaises(ZohoError):
+                Zoho(self.env, 'books').download('expenses/1/receipt')
+            self.assertEqual(get.call_count, 1, "not retried")
+            with self.assertRaises(ZohoLimitReached):
+                Zoho(self.env, 'books').download('expenses/2/receipt')
+            self.assertEqual(get.call_count, 1)
+
+    def test_block_leaves_the_linked_site_path(self):
+        """A site using a linked site's Zoho login: its calls go there (the block is that site's own)."""
+        self.switch('books')
+        zoho_client._blocked[(self.env.cr.dbname, 'books')] = zoho_client.time.time() + 600
+        books = Zoho(self.env, 'books')
+        site = MagicMock()
+        books._via = site
+        with patch.object(Zoho, '_via_request', return_value={'code': 0, 'ok': 1}) as via:
+            self.assertEqual(books.request('GET', 'contacts'), {'code': 0, 'ok': 1})
+        self.assertEqual(via.call_count, 1)
 
     def test_pacing(self):
         self.env['ir.config_parameter'].set_param('mtbg_tours.zoho_rate_limit', '2')

@@ -313,18 +313,12 @@ class MtbgZohoBooksImport(models.Model):
 
     def _mtbg_take(self, books, expense_id, accounts, counts):
         """One Zoho Books expense (read again: GET expenses/{id}): each line on ``accounts`` to its destination;
-        one Odoo sent itself is never brought back in (no loop)."""
+        one Odoo sent itself is never brought back in (no loop), and is not read (our references first: no call)."""
+        if self._mtbg_sent(expense_id):
+            counts['skipped'] += 1
+            return
         expense = books.request('GET', f'expenses/{expense_id}').get('expense') or {}
         if not expense:
-            return
-        Ref = self.env['mtbg.zoho.ref'].sudo()
-        kinds = ['|'] * len(SENT_PREFIXES) + [('kind', 'in', SENT_KINDS)] + [('kind', '=like', f"{prefix}%")
-                                                                           for prefix in SENT_PREFIXES]
-        sent = Ref.search_count([('system', '=', 'books')] + kinds + [
-                                 ('zoho_id', 'in', [str(expense_id)] + [f"{expense_id}:{l.get('line_item_id')}"
-                                                                        for l in expense.get('line_items') or []])])
-        if sent:
-            counts['skipped'] += 1
             return
         for line in expense.get('line_items') or [dict(expense, line_item_id='')]:
             account = accounts.get(str(line.get('account_id') or ''))
@@ -335,6 +329,18 @@ class MtbgZohoBooksImport(models.Model):
                 self.env['mtbg.zoho.books.review']._mtbg_add(self, account, expense, line, note)
             elif what in counts:
                 counts[what] += 1
+
+    @api.model
+    def _mtbg_sent(self, expense_id):
+        """Whether Odoo sent this Zoho Books expense itself: a reference of a sent kind is the expense
+        (``<expense id>``) or one of its lines (``<expense id>:<line id>``)."""
+        expense_id = str(expense_id)
+        like = expense_id.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + ':%'
+        kinds = ['|'] * len(SENT_PREFIXES) + [('kind', 'in', SENT_KINDS)] + [('kind', '=like', f"{prefix}%")
+                                                                           for prefix in SENT_PREFIXES]
+        return bool(self.env['mtbg.zoho.ref'].sudo().search_count(
+            [('system', '=', 'books')] + kinds + ['|', ('zoho_id', '=', expense_id), ('zoho_id', '=like', like)],
+            limit=1))
 
     # ------------------------------------------------------------------ from then on: the hourly sync
     @api.model
