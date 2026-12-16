@@ -33,33 +33,10 @@
                         <button t-if="state.boards.can_edit" type="button" class="btn btn-primary text-nowrap"
                                 t-on-click="() => this.editBoard()"><i class="fa fa-plus me-1"/>New board</button>
                     </div>
-                    <table class="table table-sm align-middle o_mtbg_boards_table">
-                        <thead><tr>
-                            <th>Board</th><th>Shows</th><th>Columns</th><th>Order</th><th>Column total</th><th/>
-                        </tr></thead>
-                        <tbody>
-                            <tr t-foreach="state.boards.boards" t-as="board" t-key="board.id">
-                                <td>
-                                    <b t-esc="board.name"/>
-                                    <span t-if="board.origin" class="badge text-bg-light ms-1" t-esc="board.origin"
-                                          title="Comes with this extension"/>
-                                    <div t-if="board.description" class="small text-muted" t-esc="board.description"/>
-                                </td>
-                                <td class="small">
-                                    <t t-if="board.domain.length"><i class="fa fa-filter me-1"/>Filtered</t>
-                                    <t t-else="">All</t>
-                                </td>
-                                <td t-esc="label(state.boards.columns, board.group_by)"/>
-                                <td t-esc="orderLabel(board.order)"/>
-                                <td t-esc="board.total_field ? label(state.boards.totals, board.total_field) : 'None'"/>
-                                <td class="text-end">
-                                    <button t-if="state.boards.can_edit" type="button" class="btn btn-sm btn-light"
-                                            t-on-click="() => this.editBoard(board)"><i class="fa fa-pencil me-1"/>Edit</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <p t-if="!state.boards.boards.length" class="text-muted">No board yet.</p>
+                    <MtbgTable tableKey="'settings.boards'" columns="boardColumns" rows="boardRows"
+                               card="{title: 'name', subtitle: 'description', status: 'origin', fields: ['shows', 'columns', 'order', 'total']}"
+                               empty="'No board yet.'"
+                               onOpen="state.boards.can_edit ? (row) => this.editBoard(row._open) : undefined"/>
                 </div>
             </div>
         </div>

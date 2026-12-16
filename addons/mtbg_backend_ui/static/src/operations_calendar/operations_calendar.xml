@@ -172,25 +172,14 @@
             <div t-if="!days.length" class="o_mtbg_ops_list_empty text-muted p-4">
                 Nothing on these days in the layers shown.
             </div>
+            <div t-if="days.length" class="o_mtbg_ops_list_top px-2 pt-2">
+                <MtbgTableSwitch tableKey="'ops.list'" mode="state.mode" onMode="(m) => this.state.mode = m"/>
+            </div>
             <section t-foreach="days" t-as="day" t-key="day.key" class="o_mtbg_ops_day">
                 <h6 class="o_mtbg_ops_day_head" t-esc="day.label"/>
-                <table class="table table-sm table-hover mb-0">
-                    <tbody>
-                        <tr t-foreach="day.entries" t-as="entry" t-key="entry.record.id" class="o_mtbg_ops_row"
-                            t-on-click="() => props.openEntry(entry.record)">
-                            <td class="o_mtbg_ops_layer_cell">
-                                <span class="o_mtbg_sb_dot" t-attf-style="background: {{entry.record.rawRecord.color}};"/>
-                                <span t-esc="entry.record.rawRecord.layer"/>
-                            </td>
-                            <td class="o_mtbg_ops_title">
-                                <i t-if="entry.record.rawRecord.icon" t-attf-class="fa {{entry.record.rawRecord.icon}} fa-fw me-1 text-muted"/>
-                                <t t-esc="entry.record.rawRecord.title"/>
-                            </td>
-                            <td class="o_mtbg_ops_detail text-muted" t-esc="entry.record.rawRecord.detail"/>
-                            <td class="o_mtbg_ops_span text-muted text-end" t-esc="entry.span"/>
-                        </tr>
-                    </tbody>
-                </table>
+                <MtbgTable tableKey="'ops.list'" mode="state.mode" columns="columns" rows="rows(day)"
+                           card="{title: 'title', subtitle: 'span', status: 'layer', fields: ['detail']}"
+                           onOpen="(row) => props.openEntry(row._open)"/>
             </section>
         </div>
     </t>

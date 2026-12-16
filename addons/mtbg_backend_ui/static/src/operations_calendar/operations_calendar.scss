@@ -69,34 +69,14 @@
             background: var(--bs-body-bg, #fff);
             font-weight: 600;
         }
-        .o_mtbg_ops_row { cursor: pointer; }
-        .o_mtbg_ops_layer_cell {
-            width: 12rem;
-            white-space: nowrap;
-            .o_mtbg_sb_dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; }
-        }
-        .o_mtbg_ops_title { font-weight: 500; }
-        .o_mtbg_ops_span { width: 14rem; white-space: nowrap; }
+        // a day's entries: the kit's Table / Cards (0.6.0)
+        .o_mtbg_ops_list_top + .o_mtbg_ops_day { margin-top: .25rem; }
+        .o_mtbg_ops_day .mtbg_table { margin-bottom: 0; }
 
-        // 0.5.1: on a phone an entry is a block: its layer and its time on one line, its title, its detail below
+        // on a phone: the day's title beside the filters' button
         @include media-breakpoint-down(md) {
             padding: .5rem .75rem 2rem;
             .o_mtbg_ops_day_head { padding-left: 2.25rem; }  // beside the filters' button, never under it
-            table, tbody { display: block; }
-            .o_mtbg_ops_row {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-areas: "layer span" "title title" "detail detail";
-                column-gap: .5rem;
-                padding: .4rem 0;
-                border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-                > td { display: block; border: 0; padding: 0; width: auto; }
-            }
-            .o_mtbg_ops_layer_cell { grid-area: layer; width: auto; font-size: .8rem; color: var(--bs-secondary-color, #6c757d);
-                                     overflow: hidden; text-overflow: ellipsis; }
-            .o_mtbg_ops_span { grid-area: span; width: auto; font-size: .8rem; }
-            .o_mtbg_ops_title { grid-area: title; }
-            .o_mtbg_ops_detail { grid-area: detail; font-size: .85rem; }
         }
     }
 }

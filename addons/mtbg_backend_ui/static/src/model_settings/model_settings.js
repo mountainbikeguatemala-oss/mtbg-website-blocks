@@ -12,12 +12,13 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { BoardDialog } from "@mtbg_backend_ui/board_kanban/board_kanban";
 import { CardEditor } from "@mtbg_backend_ui/card_editor/card_editor";
+import { MtbgTable } from "@mtbg_backend_ui/mtbg_table/mtbg_table";
 
 export const settingsTabs = registry.category("mtbg_tours.settings_tabs");
 
 export class ModelSettings extends Component {
     static template = "mtbg_tours_core.ModelSettings";
-    static components = { CardEditor };
+    static components = { CardEditor, MtbgTable };
     static props = ["*"];
 
     setup() {
@@ -58,6 +59,25 @@ export class ModelSettings extends Component {
     orderLabel(order) {
         const [name, dir] = (order || "").split(",")[0].trim().split(/\s+/);
         return name ? `${this.label(this.state.boards.sorts, name)} ${dir === "desc" ? "↓" : "↑"}` : "";
+    }
+
+    // the boards as the kit's Table / Cards (0.6.0); tapping one edits it
+    get boardColumns() {
+        return [{ key: "name", label: _t("Board") }, { key: "origin", label: _t("From"), kind: "status" },
+                { key: "description", label: _t("About") }, { key: "shows", label: _t("Shows") },
+                { key: "columns", label: _t("Columns") }, { key: "order", label: _t("Order") },
+                { key: "total", label: _t("Column total") }];
+    }
+
+    get boardRows() {
+        const b = this.state.boards;
+        return b.boards.map((board) => ({
+            _key: board.id, _open: board, name: board.name, description: board.description || "",
+            origin: board.origin ? { text: board.origin, level: "muted" } : "",
+            shows: board.domain.length ? _t("Filtered") : _t("All"),
+            columns: this.label(b.columns, board.group_by), order: this.orderLabel(board.order),
+            total: board.total_field ? this.label(b.totals, board.total_field) : _t("None"),
+        }));
     }
 
     editBoard(board = null) {

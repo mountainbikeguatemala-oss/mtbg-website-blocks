@@ -8,6 +8,7 @@
 import { Component, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { MtbgTable, MtbgTableSwitch, tableMode } from "@mtbg_backend_ui/mtbg_table/mtbg_table";
 import { serializeDate } from "@web/core/l10n/dates";
 import { calendarView } from "@web/views/calendar/calendar_view";
 import { CalendarModel } from "@web/views/calendar/calendar_model";
@@ -178,7 +179,23 @@ export class OperationsLayers extends Component {
 /** The same entries as a list, day by day (an entry of several days under its first). */
 export class OperationsList extends Component {
     static template = "mtbg_tours_core.OperationsList";
+    static components = { MtbgTable, MtbgTableSwitch };
     static props = ["model", "openEntry"];
+
+    setup() {
+        // Table / Cards (Admin Look 0.6.0): one switch for every day's table
+        this.state = useState({ mode: tableMode("ops.list", useService("ui").isSmall) });
+        this.columns = [{ key: "layer", label: "Layer" }, { key: "title", label: "Entry" },
+                        { key: "detail", label: "Details" }, { key: "span", label: "When" }];
+    }
+
+    rows(day) {
+        return day.entries.map((entry) => {
+            const raw = entry.record.rawRecord;
+            return { _key: entry.record.id, _open: entry.record, layer: raw.layer, title: raw.title,
+                     detail: raw.detail || "", span: entry.span };
+        });
+    }
 
     get days() {
         const records = Object.values(this.props.model.records).sort(

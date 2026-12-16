@@ -55,6 +55,8 @@
         white-space: nowrap;
     }
 
+    .is-date { white-space: nowrap; }
+
     .is-money, .is-number {
         text-align: right;
         font-variant-numeric: tabular-nums;
@@ -160,3 +162,12 @@
 // a server's HTML with tables (a report, an import's summary): as wide as its place
 .o_field_mtbg_html_tables, .mtbg_html_tables, .mtbg_table_html { width: 100%; }
 .mtbg_table_html .mtbg_table_box > table { width: 100%; }
+
+// a switch for several tables (MtbgTableSwitch)
+.mtbg_table_switch_alone {
+    display: flex;
+    width: max-content;
+    margin-left: auto;
+
+    .btn { min-height: 2rem; padding: .15rem .7rem; }
+}

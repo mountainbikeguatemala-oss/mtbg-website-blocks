@@ -89,6 +89,8 @@ export class MtbgTable extends Component {
         hrefFor: { type: Function, optional: true },
         openAll: { type: Boolean, optional: true },
         rowClass: { type: Function, optional: true },
+        // given: the mode is the page's (one switch for several tables: MtbgTableSwitch), no switch of its own
+        mode: { type: String, optional: true },
         slots: { optional: true },
     };
 
@@ -96,6 +98,10 @@ export class MtbgTable extends Component {
         this.ui = useService("ui");
         this.state = useState({ mode: tableMode(this.props.tableKey, this.ui.isSmall) });
         this.cell = cellOf;
+    }
+
+    get mode() {
+        return this.props.mode || this.state.mode;
     }
 
     get parts() {
@@ -143,6 +149,25 @@ export class MtbgTable extends Component {
 
     rowKey(row, index) {
         return row._key ?? row.id ?? index;
+    }
+
+    get labels() {
+        return { table: _t("Table"), cards: _t("Cards") };
+    }
+}
+
+/**
+ * One Table / Cards switch for several tables (a list split by day): ``<MtbgTableSwitch tableKey="'ops.list'"
+ * mode="state.mode" onMode="(m) => state.mode = m"/>``, each table given ``mode``. Start with
+ * ``tableMode(key, ui.isSmall)``; the choice is kept under the key.
+ */
+export class MtbgTableSwitch extends Component {
+    static template = "mtbg_backend_ui.MtbgTableSwitch";
+    static props = { tableKey: String, mode: String, onMode: Function };
+
+    set(mode) {
+        writeTableMode(this.props.tableKey, mode);
+        this.props.onMode(mode);
     }
 
     get labels() {

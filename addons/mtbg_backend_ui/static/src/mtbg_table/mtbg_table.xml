@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mtbg_backend_ui.MtbgTable">
-        <div class="mtbg_table" t-att-data-mode="state.mode">
+        <div class="mtbg_table" t-att-data-mode="mode">
             <div class="mtbg_table_top">
                 <h3 t-if="props.title" class="mtbg_table_title"><t t-esc="props.title"/>
                     <span class="mtbg_table_count" t-esc="props.rows.length"/></h3>
                 <t t-slot="actions"/>
-                <div t-if="props.rows.length" class="mtbg_table_switch btn-group btn-group-sm" role="group" aria-label="View">
-                    <button type="button" t-attf-class="btn btn-outline-secondary {{state.mode === 'table' ? 'active' : ''}}"
-                            t-att-aria-pressed="state.mode === 'table'" t-on-click="() => this.setMode('table')"
+                <div t-if="props.rows.length and !props.mode" class="mtbg_table_switch btn-group btn-group-sm" role="group" aria-label="View">
+                    <button type="button" t-attf-class="btn btn-outline-secondary {{mode === 'table' ? 'active' : ''}}"
+                            t-att-aria-pressed="mode === 'table'" t-on-click="() => this.setMode('table')"
                             t-esc="labels.table"/>
-                    <button type="button" t-attf-class="btn btn-outline-secondary {{state.mode === 'cards' ? 'active' : ''}}"
-                            t-att-aria-pressed="state.mode === 'cards'" t-on-click="() => this.setMode('cards')"
+                    <button type="button" t-attf-class="btn btn-outline-secondary {{mode === 'cards' ? 'active' : ''}}"
+                            t-att-aria-pressed="mode === 'cards'" t-on-click="() => this.setMode('cards')"
                             t-esc="labels.cards"/>
                 </div>
             </div>
             <!-- the table -->
-            <div t-if="props.rows.length and state.mode === 'table'" class="mtbg_table_box">
+            <div t-if="props.rows.length and mode === 'table'" class="mtbg_table_box">
                 <table class="table table-sm align-middle mb-0">
                     <thead><tr><th t-foreach="props.columns" t-as="col" t-key="col.key"
                                    t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/></tr></thead>
@@ -36,7 +36,7 @@
                 </table>
             </div>
             <!-- the cards -->
-            <div t-if="props.rows.length and state.mode === 'cards'" class="mtbg_table_cards">
+            <div t-if="props.rows.length and mode === 'cards'" class="mtbg_table_cards">
                 <t t-set="cp" t-value="parts"/>
                 <div t-foreach="props.rows" t-as="row" t-key="rowKey(row, row_index)"
                      t-attf-class="mtbg_table_card {{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}}"
@@ -81,6 +81,16 @@
                 </dl>
             </div>
             <div t-if="!props.rows.length" class="mtbg_table_empty" t-esc="props.empty or 'None'"/>
+        </div>
+    </t>
+
+    <!-- one switch for several tables -->
+    <t t-name="mtbg_backend_ui.MtbgTableSwitch">
+        <div class="mtbg_table_switch mtbg_table_switch_alone btn-group btn-group-sm" role="group" aria-label="View">
+            <button type="button" t-attf-class="btn btn-outline-secondary {{props.mode === 'table' ? 'active' : ''}}"
+                    t-att-aria-pressed="props.mode === 'table'" t-on-click="() => this.set('table')" t-esc="labels.table"/>
+            <button type="button" t-attf-class="btn btn-outline-secondary {{props.mode === 'cards' ? 'active' : ''}}"
+                    t-att-aria-pressed="props.mode === 'cards'" t-on-click="() => this.set('cards')" t-esc="labels.cards"/>
         </div>
     </t>
 
