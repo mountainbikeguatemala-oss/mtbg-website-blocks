@@ -144,6 +144,25 @@ export class RecordSections extends Component {
         }
     }
 
+    /** A table row's button (``_actions``, 0.6.2): its method on its target, through the sections (only as a row
+     * offers it). Done: an action it returns opens, else the page reloads. Refused or failed: the text the row says
+     * (never an error dialog). */
+    async rowAction(action) {
+        let result;
+        try {
+            result = await this.orm.call(this.props.record.resModel, "mtbg_section_call",
+                                         [[this.recordId], action.method], { target: action.target || null });
+        } catch (error) {
+            return error?.data?.message || error?.message || _t("This did not work. Reload the page and try again.");
+        }
+        if (result) {
+            await this.action.doAction(result, { onClose: (infos) => this.afterDialog(infos) });
+        } else {
+            await this.reloadRecord();
+        }
+        return "";
+    }
+
     /** A folding block: open? (the user's choice, kept on the server; else closed) */
     isOpen(block) {
         if (!block.fold) {

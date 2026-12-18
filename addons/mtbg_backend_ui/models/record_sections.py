@@ -23,6 +23,11 @@ Blocks (all values already formatted, as text):
                 not open the row. ``summary``: the rows are lines of the record itself (e.g. its pay lines), not
                 records, nothing to open; a row with ``_own``: the same for that row (e.g. a site contact the record itself
                 keeps). Admin Look 19.0.0.5.1: every other row opens something
+                A row's ``_actions`` (Admin Look 19.0.0.6.2): ``[{label, method, target: {model, id}, icon?,
+                danger?, confirm?, yes?, no?, refused?}]``, small buttons at the row's end (on its card: at the card's
+                foot) calling ``method`` of ``target`` (as a tile's link). ``confirm``: tapped, the row itself asks it
+                ("Delete this quote? Yes · No"), never a popup; ``refused``: the button stays, tapped it says why in
+                the row and nothing is called. An error the method raises is said in the row too, never a dialog.
 
     ``_mtbg_section_ref(record, page=False)`` gives the cell (or a fact's ``open``) linking a record, by its name.
     document   {url, title?}                                    a page framed (e.g. the invoice as the customer sees it)
@@ -94,15 +99,21 @@ class MtbgSectionsMixin(models.AbstractModel):
 
     def mtbg_section_call(self, method, target=None):
         """A section's button: only a method one of the record's sections offers. ``target`` ({model, id}): a tile
-        link's, called on that record (e.g. a contact's quote card: its booking), only as the tile offers it."""
+        link's or a table row's (``_actions``), called on that record (e.g. a contact's quote card: its booking), only
+        as the tile or the row offers it."""
         self.ensure_one()
         if method.startswith('_'):
             raise UserError(_("This action is not available here."))
         sections = self._mtbg_clean_sections()
         if target:
-            offered = {(link.get('method'), (link.get('target') or {}).get('model'), (link.get('target') or {}).get('id'))
-                       for section in sections for block in section['blocks'] if block['type'] == 'tiles'
+            key = lambda item: (item.get('method'), (item.get('target') or {}).get('model'),
+                                (item.get('target') or {}).get('id'))
+            offered = {key(link) for section in sections for block in section['blocks'] if block['type'] == 'tiles'
                        for tile in block.get('items') or [] for link in tile.get('links') or [] if link.get('method')}
+            # a table row's buttons (0.6.2), never one shown as refused
+            offered |= {key(item) for section in sections for block in section['blocks'] if block['type'] == 'table'
+                        for row in block.get('rows') or [] for item in row.get('_actions') or []
+                        if item.get('method') and item.get('target') and not item.get('refused')}
             if (method, target.get('model'), target.get('id')) not in offered:
                 raise UserError(_("This action is not available here."))
             record = self.env[target['model']].browse(target['id']).exists()

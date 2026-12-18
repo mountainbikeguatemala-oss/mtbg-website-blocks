@@ -45,6 +45,7 @@
                                    rows="block.rows" card="block.card or undefined" total="block.total or undefined"
                                    empty="block.empty or 'None'" title="block.title or undefined"
                                    onOpen="(row) => this.openRow(row)" onOpenCell="(ev, c) => this.openCell(ev, c)"
+                                   onRowAction="(row, action) => this.rowAction(action)"
                                    hrefFor="(open) => this.recordHref(open)"/>
                     </div>
                     <!-- record cards, side by side (past ones greyer, after a line) -->

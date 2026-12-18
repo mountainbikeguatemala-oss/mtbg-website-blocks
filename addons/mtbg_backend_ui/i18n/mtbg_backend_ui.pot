@@ -1887,3 +1887,23 @@ msgstr ""
 #: code:addons/mtbg_backend_ui/static/src/card_editor/card_editor.xml:0
 msgid "labels. An empty label shows the built-in one."
 msgstr ""
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+msgid "Yes"
+msgstr ""
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+msgid "No"
+msgstr ""
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+msgid "OK"
+msgstr ""
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+msgid "This did not work. Reload the page and try again."
+msgstr ""

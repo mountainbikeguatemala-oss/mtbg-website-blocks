@@ -2,6 +2,19 @@
 
 Every version of this module, newest first. Tags: `git tag -l 'mtbg_backend_ui-*'`.
 
+## 19.0.0.6.2 (2026-12-17)
+
+- **A row's own buttons, asking in the row** (owner, 2026-12-17: "need way to delete quotes in this table and not
+  notify customer"; NO POPUPS): a table row (MtbgTable, a record section's `table` block) may carry `_actions`
+  (`[{label, method, target, icon, danger, confirm, yes, no, refused}]`): small buttons at the row's end (on its card:
+  at the card's foot, with their words). With `confirm`, the tapped row turns into the question ("Delete this quote?
+  Yes · No"); with `refused`, the button stays greyer and tapped says why in the row, nothing runs. An error the method
+  raises is said in the row too (OK clears it), never an error dialog. One layout: the same on a phone and a desktop.
+- `mtbg_section_call(method, target)` runs a row's button on its target only as a row offers it (as a tile's link),
+  never a button shown as refused. MtbgTable's new prop `onRowAction(row, action)`.
+- New strings: Yes, No, OK, "This did not work. Reload the page and try again." (Spanish added).
+- Tests: `test_table_row_action_on_its_target`, hoot `MtbgTable: a row's button asks in the row`.
+
 ## 19.0.0.5.0 (2026-12-15)
 
 - **The operations calendar is here** (owner, 2026-12-15: another site's calendar "like the tours calendar"): the models `mtbg.calendar.layer` (its table, its two many2many tables and its settings, with their ids: moved by the pre-init hook and the 0.5.0 pre-migrate, `tools/move.py` `CALENDAR_MOVE`), `mtbg.calendar` and `mtbg.calendar.entry`, the feeds protocol (`_mtbg_calendar_feeds`, `_mtbg_calendar_open` on every model), the view types `mtbg_operations_calendar` and `mtbg_panel_calendar`, the panels' registry `mtbg_tours.calendar_panels`, their templates (same names: `mtbg_tours_core.OperationsCalendarController`, ...) and styles moved from Tours Core, unchanged. Its Spanish came along.

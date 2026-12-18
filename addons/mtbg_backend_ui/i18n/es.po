@@ -1586,3 +1586,27 @@ msgstr "Dónde se ubica en las capas del calendario"
 #. module: mtbg_backend_ui
 msgid "only"
 msgstr "solo"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/mtbg_table/mtbg_table.js:0
+msgid "Yes"
+msgstr "Sí"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/mtbg_table/mtbg_table.js:0
+msgid "No"
+msgstr "No"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/mtbg_table/mtbg_table.js:0
+msgid "OK"
+msgstr "OK"
+
+#. module: mtbg_backend_ui
+#. odoo-javascript
+#: code:addons/mtbg_backend_ui/static/src/record_sections/record_sections.js:0
+msgid "This did not work. Reload the page and try again."
+msgstr "No funcionó. Recarga la página e inténtalo de nuevo."

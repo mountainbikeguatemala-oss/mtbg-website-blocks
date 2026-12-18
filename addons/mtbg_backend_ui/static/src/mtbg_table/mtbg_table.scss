@@ -157,6 +157,57 @@
     }
 
     .mtbg_table_empty { color: var(--bs-secondary-color, #6c757d); font-style: italic; }
+
+    // a row's buttons (0.6.2): small, at the row's end / the card's foot; the row asks or says why in its place
+    th.is-actions, td.is-actions { width: 1%; white-space: nowrap; text-align: right; }
+
+    .mtbg_table_row_buttons { display: inline-flex; gap: .25rem; }
+
+    .mtbg_table_row_button {
+        display: inline-flex;
+        align-items: center;
+        gap: .3rem;
+        min-height: 2rem;
+        padding: .15rem .5rem;
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        background: transparent;
+        color: var(--bs-secondary-color, #6c757d);
+
+        &.is-danger { color: var(--bs-danger, #dc3545); }
+        &.is-danger:hover { background: var(--bs-danger, #dc3545); border-color: var(--bs-danger, #dc3545); color: #fff; }
+        &.is-refused { opacity: .55; }
+    }
+
+    // in the table only the icon (its label in the title); on a card the words too
+    .mtbg_table_box .mtbg_table_row_button:has(.fa) .mtbg_table_row_label { display: none; }
+
+    tr.is-asking td, tr.is-saying td { background: var(--bs-tertiary-bg, #f8f9fa); }
+
+    .mtbg_table_ask, .mtbg_table_said {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .4rem;
+        font-weight: 600;
+    }
+
+    .mtbg_table_ask .btn, .mtbg_table_said .btn { min-height: 2rem; padding: .15rem .8rem; }
+    .mtbg_table_ask_dot { color: var(--bs-secondary-color, #6c757d); }
+    .mtbg_table_said { font-weight: 400; }
+    .mtbg_table_said .fa { color: var(--bs-warning, #ffc107); }
+    .mtbg_table_said_text { flex: 1 1 12rem; }
+
+    .mtbg_table_card_actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: .5rem;
+        padding-top: .4rem;
+        border-top: 1px solid var(--bs-border-color, #dee2e6);
+
+        .mtbg_table_row_say { width: 100%; }
+    }
+
+    .mtbg_table_card.is-asking { border-color: var(--bs-danger, #dc3545); }
 }
 
 // a server's HTML with tables (a report, an import's summary): as wide as its place

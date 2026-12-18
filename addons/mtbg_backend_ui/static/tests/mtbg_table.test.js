@@ -74,3 +74,63 @@ test("enhanceTables: a server's table gets the switch and a card per row", async
     expect(root.querySelector(".mtbg_table_html").dataset.mode).toBe("table");
     expect(window.localStorage.getItem("mtbg_table.r.0")).toBe("table");
 });
+
+test("MtbgTable: a row's button asks in the row (no popup), refused says why, its card has it too", async () => {
+    window.localStorage.removeItem("mtbg_table.t.actions");
+    const ran = [];
+    let answer = "";
+    class Parent extends Component {
+        static components = { MtbgTable };
+        static props = ["*"];
+        static template = xml`<MtbgTable tableKey="'t.actions'" columns="columns" rows="rows"
+            onOpen="(row) => this.open(row)" onRowAction="(row, action) => this.act(row, action)"/>`;
+        setup() {
+            this.columns = COLUMNS;
+            this.rows = [
+                { _key: 1, _open: { id: 1 }, vendor: "Sample Quote", state: "Quote", amount: "$10.00",
+                  _actions: [{ label: "Delete", icon: "fa-trash-o", danger: true, confirm: "Delete this quote?" }] },
+                { _key: 2, _open: { id: 2 }, vendor: "Sample Paid", state: "Paid", amount: "$20.00",
+                  _actions: [{ label: "Delete", icon: "fa-trash-o", refused: "It has a payment." }] },
+            ];
+        }
+        open(row) {
+            ran.push(`open ${row._key}`);
+        }
+        async act(row, action) {
+            ran.push(`run ${row._key}`);
+            return answer;
+        }
+    }
+    await mountWithCleanup(Parent);
+    expect(".mtbg_table thead th.is-actions").toHaveCount(1);
+    await click(".mtbg_table tbody tr:first-child .mtbg_table_row_button");
+    await animationFrame();
+    expect(".mtbg_table tbody tr:first-child .mtbg_table_ask_text").toHaveText("Delete this quote?");
+    expect(".modal").toHaveCount(0);
+    expect(ran).toEqual([], { message: "nothing runs, nothing opens until Yes" });
+    await click(".mtbg_table_ask .btn-secondary");  // No
+    await animationFrame();
+    expect(".mtbg_table_ask").toHaveCount(0);
+    await click(".mtbg_table tbody tr:first-child .mtbg_table_row_button");
+    await animationFrame();
+    answer = "Refused by the server.";
+    await click(".mtbg_table_ask .btn-danger");  // Yes
+    await animationFrame();
+    expect(ran).toEqual(["run 1"]);
+    expect(".mtbg_table tbody tr:first-child .mtbg_table_said_text").toHaveText("Refused by the server.");
+    await click(".mtbg_table tbody tr:last-child .mtbg_table_row_button");
+    await animationFrame();
+    expect(".mtbg_table tbody tr:last-child .mtbg_table_said_text").toHaveText("It has a payment.");
+    expect(ran).toEqual(["run 1"], { message: "a refused button runs nothing" });
+    await click(".mtbg_table_switch button:last-child");
+    await animationFrame();
+    expect(".mtbg_table_card_actions").toHaveCount(2);
+    expect(".mtbg_table_card:first-child .mtbg_table_said_text").toHaveText("Refused by the server.");
+    await click(".mtbg_table_card:first-child .mtbg_table_said .btn");  // OK
+    await animationFrame();
+    expect(".mtbg_table_card:first-child .mtbg_table_row_label").toHaveText("Delete");
+    await click(".mtbg_table_card:first-child .mtbg_table_row_button");
+    await animationFrame();
+    expect(".mtbg_table_card:first-child .mtbg_table_ask_text").toHaveText("Delete this quote?");
+    expect(ran).toEqual(["run 1"], { message: "the card's tap opened nothing" });
+});

@@ -19,19 +19,31 @@
             <div t-if="props.rows.length and mode === 'table'" class="mtbg_table_box">
                 <table class="table table-sm align-middle mb-0">
                     <thead><tr><th t-foreach="props.columns" t-as="col" t-key="col.key"
-                                   t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/></tr></thead>
+                                   t-attf-class="is-{{col.kind or 'text'}}" t-esc="col.label"/>
+                        <th t-if="hasActions" class="is-actions"/></tr></thead>
                     <tbody>
                         <tr t-foreach="props.rows" t-as="row" t-key="rowKey(row, row_index)"
-                            t-attf-class="{{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}}"
-                            t-on-click="() => this.open(row)">
-                            <td t-foreach="props.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
-                                <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[col.key]"/></t>
+                            t-attf-class="{{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}} {{askingOf(row, row_index) ? 'is-asking' : ''}} {{saidOf(row, row_index) ? 'is-saying' : ''}}"
+                            t-on-click="() => this.open(row, row_index)">
+                            <!-- a row's button asking (or saying why not): the row itself, never a popup -->
+                            <td t-if="askingOf(row, row_index) or saidOf(row, row_index)" class="mtbg_table_row_say"
+                                t-att-colspan="props.columns.length + (hasActions ? 1 : 0)">
+                                <t t-call="mtbg_backend_ui.MtbgTableRowSay"/>
                             </td>
+                            <t t-else="">
+                                <td t-foreach="props.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}">
+                                    <t t-call="mtbg_backend_ui.MtbgTableCell"><t t-set="value" t-value="row[col.key]"/></t>
+                                </td>
+                                <td t-if="hasActions" class="is-actions">
+                                    <t t-call="mtbg_backend_ui.MtbgTableRowButtons"/>
+                                </td>
+                            </t>
                         </tr>
                     </tbody>
                     <tfoot t-if="props.total"><tr>
                         <td t-foreach="props.columns" t-as="col" t-key="col.key" t-attf-class="is-{{col.kind or 'text'}}"
                             t-esc="props.total[col.key] or ''"/>
+                        <td t-if="hasActions"/>
                     </tr></tfoot>
                 </table>
             </div>
@@ -39,8 +51,8 @@
             <div t-if="props.rows.length and mode === 'cards'" class="mtbg_table_cards">
                 <t t-set="cp" t-value="parts"/>
                 <div t-foreach="props.rows" t-as="row" t-key="rowKey(row, row_index)"
-                     t-attf-class="mtbg_table_card {{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}}"
-                     t-att-role="canOpen(row) ? 'link' : null" t-on-click="() => this.open(row)">
+                     t-attf-class="mtbg_table_card {{canOpen(row) ? 'is-open' : ''}} {{props.rowClass ? props.rowClass(row) : ''}} {{askingOf(row, row_index) ? 'is-asking' : ''}}"
+                     t-att-role="canOpen(row) ? 'link' : null" t-on-click="() => this.open(row, row_index)">
                     <img t-if="cp.image and src(row[cp.image.key])" class="mtbg_table_card_image"
                          t-att-src="src(row[cp.image.key])" loading="lazy" alt=""/>
                     <div class="mtbg_table_card_body">
@@ -72,6 +84,13 @@
                                 </t>
                             </t>
                         </dl>
+                        <!-- its buttons, at its foot (asking or saying why not in their place) -->
+                        <div t-if="actionsOf(row).length" class="mtbg_table_card_actions">
+                            <div t-if="askingOf(row, row_index) or saidOf(row, row_index)" class="mtbg_table_row_say">
+                                <t t-call="mtbg_backend_ui.MtbgTableRowSay"/>
+                            </div>
+                            <t t-else=""><t t-call="mtbg_backend_ui.MtbgTableRowButtons"/></t>
+                        </div>
                     </div>
                 </div>
                 <dl t-if="props.total and moneyTotals().length" class="mtbg_table_card_fields mtbg_table_card_total">
@@ -82,6 +101,36 @@
             </div>
             <div t-if="!props.rows.length" class="mtbg_table_empty" t-esc="props.empty or 'None'"/>
         </div>
+    </t>
+
+    <!-- a row's buttons (``_actions``): a refused one greyer, it says why when tapped -->
+    <t t-name="mtbg_backend_ui.MtbgTableRowButtons">
+        <span class="mtbg_table_row_buttons">
+            <button t-foreach="actionsOf(row)" t-as="action" t-key="action_index" type="button"
+                    t-attf-class="btn btn-sm mtbg_table_row_button {{action.refused ? 'is-refused' : action.danger ? 'is-danger' : ''}}"
+                    t-att-title="action.refused or action.label" t-att-aria-label="action.label"
+                    t-on-click="(ev) => this.tapAction(ev, row, row_index, action)">
+                <i t-if="action.icon" t-attf-class="fa {{action.icon}}"/><span class="mtbg_table_row_label" t-esc="action.label"/></button>
+        </span>
+    </t>
+
+    <!-- the row asking ("Delete this quote? Yes · No") or saying why not (a refusal, an error) -->
+    <t t-name="mtbg_backend_ui.MtbgTableRowSay">
+        <t t-set="asking" t-value="askingOf(row, row_index)"/>
+        <span t-if="asking" class="mtbg_table_ask">
+            <span class="mtbg_table_ask_text" t-esc="asking.confirm"/>
+            <button type="button" t-attf-class="btn btn-sm {{asking.danger ? 'btn-danger' : 'btn-primary'}}"
+                    t-att-disabled="state.busy" t-on-click="(ev) => this.yes(ev, row, row_index)">
+                <i t-if="state.busy" class="fa fa-circle-o-notch fa-spin me-1"/><t t-esc="asking.yes or labels.yes"/></button>
+            <span class="mtbg_table_ask_dot">·</span>
+            <button type="button" class="btn btn-sm btn-secondary" t-att-disabled="state.busy"
+                    t-on-click="(ev) => this.no(ev)" t-esc="asking.no or labels.no"/>
+        </span>
+        <span t-else="" class="mtbg_table_said">
+            <i class="fa fa-info-circle"/><span class="mtbg_table_said_text" t-esc="saidOf(row, row_index)"/>
+            <button type="button" class="btn btn-sm btn-secondary" t-on-click="(ev) => this.dismiss(ev, row, row_index)"
+                    t-esc="labels.ok"/>
+        </span>
     </t>
 
     <!-- one switch for several tables -->

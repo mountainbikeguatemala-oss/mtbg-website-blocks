@@ -71,6 +71,24 @@ class TestRecordSections(TransactionCase):
             with self.assertRaises(UserError, msg="another record than the tile's"):
                 self.record.mtbg_section_call('action_tile', {'model': 'res.partner', 'id': self.partner.id + 1})
 
+    def test_table_row_action_on_its_target(self):
+        """A table row's ``_actions`` (0.6.2): called on its target, never one shown as refused."""
+        other = self.env['res.partner'].create({'name': "Sample Refused Co"})
+        target = {'model': 'res.partner', 'id': self.partner.id}
+        refused = {'model': 'res.partner', 'id': other.id}
+        sections = [{'key': 'rows', 'title': "Rows", 'blocks': [{'type': 'table', 'columns': [], 'rows': [
+            {'_actions': [{'label': "Delete", 'method': 'action_row', 'target': target, 'confirm': "Sure?"}]},
+            {'_actions': [{'label': "Delete", 'method': 'action_row', 'target': refused, 'refused': "Paid."}]}]}]}]
+        calls = []
+        with patch.object(self.Mixin, '_mtbg_record_sections', lambda rec: sections, create=True), \
+                patch.object(type(self.partner), 'action_row', lambda rec: calls.append(rec.id), create=True):
+            self.assertIs(self.record.mtbg_section_call('action_row', target), False)
+            self.assertEqual(calls, [self.partner.id])
+            with self.assertRaises(UserError, msg="a refused button is not offered"):
+                self.record.mtbg_section_call('action_row', refused)
+            with self.assertRaises(UserError, msg="without its target: not a section button"):
+                self.record.mtbg_section_call('action_row')
+
     def test_donut_helper(self):
         usd = self.env.ref('base.USD')
         block = self.record._mtbg_section_donut([("Fees", 30.0, 'red'), ("Margin", 270.0), ("Odd", 5.0, 'pink')],

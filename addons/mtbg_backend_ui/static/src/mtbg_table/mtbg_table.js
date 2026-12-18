@@ -20,6 +20,11 @@
  *   cell)``: a cell's own record link; ``hrefFor(open)``: the href of such a link (a new tab / copy).
  *
  * Tapping a card opens the record's own page: never a popup (the page decides, through ``onOpen``).
+ *
+ * A row's buttons (0.6.2): ``_actions: [{label, icon, danger, confirm, yes, no, refused}]`` on the row, run through
+ * ``onRowAction(row, action)`` (a promise of nothing, or of a text to say: why it failed). Shown at the row's end
+ * (an extra column) and at its card's foot. ``confirm``: tapped, the row itself asks it ("Delete this quote?
+ * Yes · No"), never a popup; ``refused``: tapped, the row says why, nothing runs.
  */
 import { Component, useEffect, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
@@ -91,13 +96,85 @@ export class MtbgTable extends Component {
         rowClass: { type: Function, optional: true },
         // given: the mode is the page's (one switch for several tables: MtbgTableSwitch), no switch of its own
         mode: { type: String, optional: true },
+        // a row's buttons (``_actions``): (row, action) => a promise of nothing, or of a text (why it failed)
+        onRowAction: { type: Function, optional: true },
         slots: { optional: true },
     };
 
     setup() {
         this.ui = useService("ui");
-        this.state = useState({ mode: tableMode(this.props.tableKey, this.ui.isSmall) });
+        // ask: the row (its key) and the button asking "Delete this ...? Yes · No"; said: what a row says (a refusal,
+        // an error), by its key
+        this.state = useState({ mode: tableMode(this.props.tableKey, this.ui.isSmall), ask: null, said: {}, busy: false });
         this.cell = cellOf;
+    }
+
+    get hasActions() {
+        return Boolean(this.props.onRowAction) && this.props.rows.some((row) => row._actions?.length);
+    }
+
+    actionsOf(row) {
+        return this.props.onRowAction ? row._actions || [] : [];
+    }
+
+    /** The row's state: asking (the button asking), saying (a text) or nothing. */
+    askingOf(row, index) {
+        const ask = this.state.ask;
+        return ask && ask.key === this.rowKey(row, index) ? ask.action : null;
+    }
+
+    saidOf(row, index) {
+        return this.state.said[this.rowKey(row, index)] || "";
+    }
+
+    /** A row's button tapped: refused, it says why; with ``confirm``, the row asks; else it runs. */
+    async tapAction(ev, row, index, action) {
+        ev.stopPropagation();
+        const key = this.rowKey(row, index);
+        delete this.state.said[key];
+        if (action.refused) {
+            this.state.ask = null;
+            this.state.said[key] = action.refused;
+            return;
+        }
+        if (action.confirm) {
+            this.state.ask = { key, action };
+            return;
+        }
+        await this.runAction(row, index, action);
+    }
+
+    async runAction(row, index, action) {
+        if (this.state.busy) {
+            return;
+        }
+        const key = this.rowKey(row, index);
+        this.state.busy = true;
+        try {
+            const said = await this.props.onRowAction(row, action);
+            this.state.ask = null;
+            if (said) {
+                this.state.said[key] = said;
+            }
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    yes(ev, row, index) {
+        ev.stopPropagation();
+        const action = this.askingOf(row, index);
+        return action ? this.runAction(row, index, action) : undefined;
+    }
+
+    no(ev) {
+        ev.stopPropagation();
+        this.state.ask = null;
+    }
+
+    dismiss(ev, row, index) {
+        ev.stopPropagation();
+        delete this.state.said[this.rowKey(row, index)];
     }
 
     get mode() {
@@ -117,7 +194,10 @@ export class MtbgTable extends Component {
         return Boolean(this.props.onOpen && (row._open || this.props.openAll));
     }
 
-    open(row) {
+    open(row, index) {
+        if (index !== undefined && (this.askingOf(row, index) || this.saidOf(row, index))) {
+            return;  // the row is asking or saying something: a tap there opens nothing
+        }
         if (this.canOpen(row)) {
             this.props.onOpen(row);
         }
@@ -152,7 +232,7 @@ export class MtbgTable extends Component {
     }
 
     get labels() {
-        return { table: _t("Table"), cards: _t("Cards") };
+        return { table: _t("Table"), cards: _t("Cards"), yes: _t("Yes"), no: _t("No"), ok: _t("OK") };
     }
 }
 
