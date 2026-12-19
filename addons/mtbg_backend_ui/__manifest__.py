@@ -1,6 +1,6 @@
 {
     'name': 'Admin Interface',
-    'version': '19.0.0.6.2',
+    'version': '19.0.0.6.3',
     # where the updater gets it (the universal repo; owner, 2026-11-11: the one admin module, from Tours Core 0.7.0)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     'category': 'Productivity',
@@ -72,6 +72,8 @@ Who may change boards, cards, settings pages and texts: administrators (a suite 
             'mtbg_backend_ui/static/src/expense_form/*',
             # the admin on a phone: finger-sized fields, buttons and dialogs (below 768px; not in the Staff App)
             'mtbg_backend_ui/static/src/mobile/mobile_fields.scss',
+            # 0.6.3: every page scrolls at every width (one rule for the whole admin)
+            'mtbg_backend_ui/static/src/page_scroll/page_scroll.scss',
         ],
         'web.assets_tests': [
             'mtbg_backend_ui/static/tests/tours/*',

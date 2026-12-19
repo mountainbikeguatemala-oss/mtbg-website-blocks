@@ -2,6 +2,14 @@
 
 Every version of this module, newest first. Tags: `git tag -l 'mtbg_backend_ui-*'`.
 
+## 19.0.0.6.3 (2026-12-19)
+
+- **Every page scrolls at every width** (owner, 2026-12-17: "i still cant scroll vertically on pages like this it is a
+  ui wide problem"): Odoo lets an action's box scroll only on phones; our own pages put their content straight in it,
+  so on a computer everything past the first screen was cut off. Now one rule at every width, the one Odoo uses on
+  phones (`static/src/page_scroll/page_scroll.scss`); Odoo's own views are unchanged; a view that scrolls itself opts
+  out with `o_action_delegate_scroll`. Moved here from a site's own extension so every site has it.
+
 ## 19.0.0.6.2 (2026-12-17)
 
 - **A row's own buttons, asking in the row** (owner, 2026-12-17: "need way to delete quotes in this table and not

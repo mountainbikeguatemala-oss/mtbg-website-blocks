@@ -1,0 +1,10 @@
+// 0.6.3 (owner, 2026-12-17: "i still cant scroll vertically on pages like this it is a ui wide problem"; moved here
+// from a site's own extension so every site has it): Odoo clips every action's outer box
+// (`html .o_web_client > .o_action_manager > .o_action { overflow: hidden }`) and lets it scroll only on phones
+// (< 768 px). Pages that put their content straight in that box (our own pages) were cut off below the first screen
+// on a computer. One rule for every page at every width, the same Odoo uses on phones: Odoo's own views fill the box
+// exactly and scroll inside, so nothing changes for them; a view that scrolls itself opts out with
+// `o_action_delegate_scroll`.
+html .o_web_client > .o_action_manager > .o_action:not(.o_action_delegate_scroll) {
+    overflow: auto;
+}
