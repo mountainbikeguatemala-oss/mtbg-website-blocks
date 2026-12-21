@@ -322,3 +322,10 @@ $mtbg-md-primary: var(--primary, var(--bs-primary, #71639e));
         }
     }
 }
+
+// the top bar's size and colours (under its icons)
+.mtbg_md .mtbg_md_topbar_look {
+    .mtbg_md_look_label { min-width: 6.5rem; }
+    .mtbg_md_hex { width: 6.5rem; font-family: var(--font-monospace, monospace); }
+    .btn-group .btn { min-width: 2.75rem; }
+}

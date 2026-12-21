@@ -42,6 +42,33 @@ class TestTopbar(TransactionCase):
         self.assertFalse(settings['company_name'])
         self.assertFalse(settings['phone_menu'])
 
+    def test_style(self):
+        """The bar's size and colours (owner, 2026-12-21): none at first (the bars as designed), kept, cleaned (the
+        size between 80% and 140%, colours #rrggbb or the theme's), left alone by the icons' reset, reset on their
+        own."""
+        self.Topbar.mtbg_topbar_style_reset()
+        settings = self.Topbar.mtbg_topbar_settings()
+        self.assertEqual((settings['scale'], settings['color'], settings['icon_color']), (100, '', ''))
+        settings = self.Topbar.mtbg_topbar_save(scale=115, color='#1F6F43', icon_color='#fff')
+        self.assertEqual((settings['scale'], settings['color'], settings['icon_color']), (115, '#1f6f43', '#ffffff'))
+        self.assertEqual(len(settings['items']), len(DEFAULT_ORDER), "the icons stay as they are")
+        settings = self.Topbar.mtbg_topbar_save(scale=999, color='red')
+        self.assertEqual((settings['scale'], settings['color'], settings['icon_color']), (140, '', '#ffffff'))
+        self.assertEqual(self.Topbar.mtbg_topbar_save(scale='junk')['scale'], 100)
+        self.assertEqual(self.Topbar.mtbg_topbar_save(scale=10)['scale'], 80)
+        self.Topbar.mtbg_topbar_save(scale=130, color='#123456')
+        # (what the session sends: the browser tests below read it on the page)
+        self.assertEqual(self.Topbar.mtbg_topbar_settings()['scale'], 130)
+        self.assertEqual(self.Topbar.mtbg_topbar_settings()['color'], '#123456')
+        settings = self.Topbar.mtbg_topbar_reset()
+        self.assertEqual((settings['scale'], settings['color']), (130, '#123456'), "the icons' reset keeps the look")
+        settings = self.Topbar.mtbg_topbar_style_reset()
+        self.assertEqual((settings['scale'], settings['color'], settings['icon_color']), (100, '', ''))
+        Param = self.env['ir.config_parameter'].sudo()
+        self.assertFalse(Param.get_param('mtbg_tours_content_blocks.topbar_scale'), "the default keeps no value")
+        self.Topbar.mtbg_topbar_save(scale=100)
+        self.assertFalse(Param.get_param('mtbg_tours_content_blocks.topbar_scale'))
+
     def test_only_admins(self):
         user = self.env['res.users'].create({'name': 'Top Bar Staff', 'login': 'zz_topbar_staff',
                                              'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
@@ -53,6 +80,10 @@ class TestTopbar(TransactionCase):
             Topbar.mtbg_topbar_reset()
         with self.assertRaises(AccessError):
             Topbar.mtbg_topbar_save(phone_menu=True)
+        with self.assertRaises(AccessError):
+            Topbar.mtbg_topbar_save(scale=130, color='#000000')
+        with self.assertRaises(AccessError):
+            Topbar.mtbg_topbar_style_reset()
 
 
 @tagged('post_install', '-at_install', 'mtbg')
@@ -84,6 +115,69 @@ class TestTopbarPage(HttpCase):
             })();
         """
         self.browser_js('/odoo', code, ready="document.readyState === 'complete'", login='admin', timeout=90)
+
+
+STYLE_CODE = """
+    const want = WANT;  // {zoom, bg, fg} or null: Odoo's bar as designed
+    const deadline = Date.now() + 20000;
+    (function check() {
+        const bar = document.querySelector('.o_main_navbar');
+        const tray = bar && bar.querySelector('.o_menu_systray');
+        const kids = tray ? [...tray.children].filter((el) => el.getBoundingClientRect().width > 0) : [];
+        if (bar && kids.length) {
+            const style = getComputedStyle(bar);
+            const root = document.documentElement.style;
+            const right = Math.max(0, ...kids.map((el) => el.getBoundingClientRect().right));
+            const problems = [];
+            if (right > window.innerWidth + 1) { problems.push('icons past the edge: ' + right); }
+            if (want === null) {
+                if (root.getPropertyValue('--mtbg-topbar-scale') || root.getPropertyValue('--mtbg-topbar-bg')) {
+                    problems.push('variables set'); }
+                if (document.body.className.match(/o_mtbg_topbar_(scaled|bg|fg)/)) { problems.push('classes set'); }
+                if (style.zoom !== '1') { problems.push('zoom ' + style.zoom); }
+            } else {
+                if (Math.abs(parseFloat(style.zoom) - want.zoom) > 0.001) { problems.push('zoom ' + style.zoom); }
+                if (style.backgroundColor !== want.bg) { problems.push('background ' + style.backgroundColor); }
+                const icon = tray.querySelector('button i.fa, a i.fa');
+                if (icon && getComputedStyle(icon).color !== want.fg) { problems.push('icon ' + getComputedStyle(icon).color); }
+            }
+            if (!problems.length) { console.log('test successful'); return; }
+            if (Date.now() > deadline) { console.error('top bar look: ' + problems.join(' ; ')); return; }
+        } else if (Date.now() > deadline) {
+            console.error('no top bar'); return;
+        }
+        setTimeout(check, 300);
+    })();
+"""
+
+
+@tagged('post_install', '-at_install', 'mtbg')
+class TestTopbarLook(HttpCase):
+    """The bar's size and colours reach Odoo's top bar (owner, 2026-12-21); none set: Odoo's bar as it was."""
+
+    def test_default_untouched(self):
+        self.env['mtbg.topbar'].mtbg_topbar_style_reset()
+        self.browser_js('/odoo', STYLE_CODE.replace('WANT', 'null'), ready="document.readyState === 'complete'",
+                        login='admin', timeout=90)
+
+    def test_applied(self):
+        self.env['mtbg.topbar'].mtbg_topbar_save(scale=130, color='#1f6f43', icon_color='#ffffff')
+        want = "{zoom: 1.3, bg: 'rgb(31, 111, 67)', fg: 'rgb(255, 255, 255)'}"
+        self.browser_js('/odoo', STYLE_CODE.replace('WANT', want), ready="document.readyState === 'complete'",
+                        login='admin', timeout=90)
+
+
+@tagged('post_install', '-at_install', 'mtbg')
+class TestTopbarLookPhone(HttpCase):
+    """On a 360px phone the biggest size is held at 115%: the icons still fit."""
+    browser_size = '360x640'
+    touch_enabled = True
+
+    def test_phone_clamped(self):
+        self.env['mtbg.topbar'].mtbg_topbar_save(scale=140, color='#1f6f43', icon_color='#ffffff')
+        want = "{zoom: 1.15, bg: 'rgb(31, 111, 67)', fg: 'rgb(255, 255, 255)'}"
+        self.browser_js('/odoo', STYLE_CODE.replace('WANT', want), ready="document.readyState === 'complete'",
+                        login='admin', timeout=90)
 
 
 @tagged('post_install', '-at_install', 'mtbg')

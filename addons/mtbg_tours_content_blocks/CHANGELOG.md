@@ -2,6 +2,26 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'mtbg_tours_content_blocks-*'`.
 
+## 19.0.0.11.9 (2026-12-21)
+
+- **The top bar's size and colours in the Menu Designer** (owner, 2026-12-21: "we need menubar scale and color to be
+  defined in the menu customizer"). Menu Designer › Top bar icons › "Top bar size and colours": Size S / M / L / XL
+  (90%, 100% as designed, 115%, 130%), Bar colour and Icon colour (a picker, a #rrggbb box, ↺ for the theme's), saved
+  at once for everyone; "Back to the default look" clears them ("Back to the default icons" leaves them). Nothing
+  changes until someone sets them.
+- They reach every top bar through CSS variables on the page, set only when they differ from the theme's:
+  `--mtbg-topbar-scale` (a number), `--mtbg-topbar-bg`, `--mtbg-topbar-fg`, with the body classes
+  `o_mtbg_topbar_scaled` / `_bg` / `_fg`. Odoo's top bar (`static/src/topbar/topbar.scss`) zooms as a whole (menus,
+  icons, bubbles; at most 115% below 768px so a phone's icons still fit) and takes the colours; an app's own bar reads
+  the variables with its own fallbacks (the Staff App's, Staff Shifts 19.0.0.13.347).
+- `mtbg.topbar` settings carry `scale` (percent, kept between 80 and 140), `color` and `icon_color` ("#rrggbb" or "");
+  `mtbg_topbar_save(scale=, color=, icon_color=)`, `mtbg_topbar_style_reset()`; system parameters
+  `mtbg_tours_content_blocks.topbar_scale`, `.topbar_color`, `.topbar_icon_color`. Presets do not change them.
+- New strings (admin only, Spanish to add): "Top bar size and colours", "Odoo's top bar and the Staff App's. Empty
+  colour: the theme's.", "Size", "S", "M", "L", "XL", "Small", "Normal (as designed)", "Large", "Extra large",
+  "Bar colour", "Icon colour", "The theme's", "theme", "Back to the default look", the colour format warning and the
+  reset question.
+
 ## 19.0.0.11.6 (2026-11-21)
 
 - **A phone preset: every menu in the phone's side menu** (owner, 2026-11-21: "make a new mobile preset so everything

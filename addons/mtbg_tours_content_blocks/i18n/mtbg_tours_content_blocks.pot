@@ -2681,3 +2681,117 @@ msgstr ""
 #: code:addons/mtbg_tours_content_blocks/static/src/website_builder/content_block_plugin.js:0
 msgid "“%s” contains this place already: a block cannot be put inside itself."
 msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "Top bar size and colours"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "Odoo's top bar and the Staff App's. Empty colour: the theme's."
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "Size"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "Top bar size"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "The theme's"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "theme"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.xml:0
+msgid "Back to the default look"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "S"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "M"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "L"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "XL"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Small"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Normal (as designed)"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Large"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Extra large"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Bar colour"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Icon colour"
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "A colour is #rrggbb, e.g. #1f6f43 (empty: the theme's)."
+msgstr ""
+
+#. module: mtbg_tours_content_blocks
+#. odoo-javascript
+#: code:addons/mtbg_tours_content_blocks/static/src/menu_designer/menu_designer.js:0
+msgid "Put the top bar's size and colours back to the theme's?"
+msgstr ""

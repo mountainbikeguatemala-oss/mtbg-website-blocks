@@ -107,6 +107,36 @@
                         </div>
                         <button class="btn btn-sm btn-link" t-on-click="resetTopbar">Back to the default icons</button>
                     </div>
+                    <!-- the bar's size and colours (models/topbar.py, owner 2026-12-21): Odoo's top bar and the Staff App's,
+                         saved as soon as changed; empty colours: the theme's -->
+                    <div class="mtbg_md_topbar_look mt-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <h6 class="mb-0">Top bar size and colours</h6>
+                            <small class="text-muted">Odoo's top bar and the Staff App's. Empty colour: the theme's.</small>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="mtbg_md_look_label small">Size</span>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Top bar size">
+                                <button t-foreach="topbarScales" t-as="step" t-key="step.value" type="button"
+                                        t-att-class="'btn ' + (state.topbar.scale === step.value ? 'btn-primary' : 'btn-outline-secondary')"
+                                        t-att-data-scale="step.value" t-att-title="step.title" t-att-disabled="state.topbarSaving"
+                                        t-on-click="() => this.saveTopbarStyle({ scale: step.value })" t-esc="step.label"/>
+                            </div>
+                        </div>
+                        <div t-foreach="topbarColors" t-as="c" t-key="c.key" class="d-flex flex-wrap align-items-center gap-2 mb-1"
+                             t-att-data-color="c.key">
+                            <span class="mtbg_md_look_label small" t-esc="c.label"/>
+                            <input type="color" class="form-control form-control-color form-control-sm" t-att-title="c.label"
+                                   t-att-value="state.topbar[c.key] or c.sample" t-att-disabled="state.topbarSaving"
+                                   t-on-change="(ev) => this.saveTopbarStyle({ [c.key]: ev.target.value })"/>
+                            <input class="form-control form-control-sm mtbg_md_hex" placeholder="theme" t-att-value="state.topbar[c.key]"
+                                   t-att-disabled="state.topbarSaving" t-on-change="(ev) => this.saveTopbarStyle({ [c.key]: ev.target.value })"/>
+                            <button type="button" class="btn btn-sm btn-link px-1" title="The theme's"
+                                    t-att-disabled="!state.topbar[c.key] or state.topbarSaving"
+                                    t-on-click="() => this.saveTopbarStyle({ [c.key]: '' })"><i class="fa fa-undo"/></button>
+                        </div>
+                        <button class="btn btn-sm btn-link px-0" t-on-click="resetTopbarStyle">Back to the default look</button>
+                    </div>
                 </section>
                 <h5 class="mb-2">All menus</h5>
                 <div class="d-flex flex-wrap gap-2 mb-2">

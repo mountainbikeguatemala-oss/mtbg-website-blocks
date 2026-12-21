@@ -1,6 +1,6 @@
 {
     'name': 'Website Blocks: Sections',
-    'version': '19.0.0.11.8',
+    'version': '19.0.0.11.9',
     # where the updater gets it (the website blocks pack's repo)
     'mtbg_github_source': {'repo': 'git@github.com:mountainbikeguatemala-oss/mtbg-website-blocks.git', 'subdir': 'addons'},
     # its section on the Extensions panel: Custom blocks (its main job is website editor blocks)

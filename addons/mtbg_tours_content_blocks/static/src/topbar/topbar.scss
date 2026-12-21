@@ -68,3 +68,31 @@ body.o_mtbg_topbar_company_icon .o_switch_company_menu {
         display: inline-block !important;
     }
 }
+
+// The bar's size and colours from the Menu Designer (topbar.js; owner, 2026-12-21): only when set (the body's
+// classes), so Odoo's bar is as it was until someone changes them. The size: the whole bar, its menus, icons and
+// bubbles together (zoom); on a phone it stays at most 115% (the icons keep fitting a 360px screen).
+body.o_mtbg_topbar_scaled .o_main_navbar {
+    zoom: var(--mtbg-topbar-scale, 1);
+}
+@media (max-width: 767.98px) {
+    body.o_mtbg_topbar_scaled .o_main_navbar {
+        --mtbg-topbar-zoom-phone: min(var(--mtbg-topbar-scale, 1), 1.15);  // (a custom property: plain CSS min())
+        zoom: var(--mtbg-topbar-zoom-phone);
+    }
+}
+body.o_mtbg_topbar_bg .o_main_navbar {
+    --NavBar-entry-backgroundColor: var(--mtbg-topbar-bg);
+    background: var(--mtbg-topbar-bg);
+    border-bottom-color: rgba(0, 0, 0, .15);
+}
+body.o_mtbg_topbar_fg .o_main_navbar {
+    --NavBar-entry-color: var(--mtbg-topbar-fg);
+    --NavBar-entry-color--hover: var(--mtbg-topbar-fg);
+    --NavBar-entry-color--active: var(--mtbg-topbar-fg);
+    color: var(--mtbg-topbar-fg);
+
+    .o_menu_brand, .o_menu_toggle, .o_menu_systray :is(button, a):not(.dropdown-item) {
+        color: var(--mtbg-topbar-fg);
+    }
+}

@@ -637,6 +637,57 @@ export class MenuDesigner extends Component {
         }
     }
 
+    /** The bar's sizes (models/topbar.py: a percentage). */
+    get topbarScales() {
+        return [
+            { value: 90, label: _t("S"), title: _t("Small") },
+            { value: 100, label: _t("M"), title: _t("Normal (as designed)") },
+            { value: 115, label: _t("L"), title: _t("Large") },
+            { value: 130, label: _t("XL"), title: _t("Extra large") },
+        ];
+    }
+
+    /** The bar's colours; ``sample``: the picker's colour while empty (the theme's). */
+    get topbarColors() {
+        return [
+            { key: "color", label: _t("Bar colour"), sample: "#ffffff" },
+            { key: "icon_color", label: _t("Icon colour"), sample: "#212529" },
+        ];
+    }
+
+    /** ``values``: {scale} or {color} or {icon_color} ("" for the theme's); saved for everyone at once. */
+    async saveTopbarStyle(values) {
+        for (const key of ["color", "icon_color"]) {
+            const value = values[key];
+            if (value && !/^#([0-9a-f]{3}){1,2}$/i.test(value.trim())) {
+                this.say(_t("A colour is #rrggbb, e.g. #1f6f43 (empty: the theme's)."), "warning");
+                return;
+            }
+        }
+        this.state.topbarSaving = true;
+        try {
+            const settings = await this.orm.call(TOPBAR, "mtbg_topbar_save", [], values);
+            this.state.topbar = settings;
+            setTopbarSettings(settings);
+            this.say(_t("The top bar is saved, for everyone."));
+        } finally {
+            this.state.topbarSaving = false;
+        }
+    }
+
+    resetTopbarStyle() {
+        this.dialog.add(ConfirmationDialog, {
+            body: _t("Put the top bar's size and colours back to the theme's?"),
+            confirm: async () => {
+                const settings = await this.orm.call(TOPBAR, "mtbg_topbar_style_reset", []);
+                this.state.topbar = settings;
+                setTopbarSettings(settings);
+                this.say(_t("The top bar is saved, for everyone."));
+            },
+            cancel: () => {},
+        });
+    }
+
     topbarMove(row, step) {
         const rows = this.topbarRows;
         const index = rows.findIndex((r) => r.key === row.key);
