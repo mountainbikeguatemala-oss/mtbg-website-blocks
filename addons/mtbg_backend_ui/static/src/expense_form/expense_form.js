@@ -82,6 +82,7 @@ export class MtbgExpenseForm extends Component {
 
     setup() {
         this.orm = this.props.orm || useService("orm");
+        this.actionService = useService("action");
         this.camera = useRef("camera");
         this.file = useRef("file");
         this.pick = useRef("pick");
@@ -294,6 +295,16 @@ export class MtbgExpenseForm extends Component {
     }
 
     // ------------------------------------------------------------------ input
+    /** 0.6.6: a field's picked record (``open``) on its own page; a middle click / new tab follows the href. */
+    openPicked(ev, open) {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1) {
+            return;
+        }
+        ev.preventDefault();
+        return this.actionService.doAction({ type: "ir.actions.act_window", res_model: open.model, res_id: open.id,
+                                             views: [[false, "form"]], target: "current" });
+    }
+
     set(field, value) {
         this.state.values[field.name] = value;
         // a choice that hides options of a select: a value no longer offered is cleared

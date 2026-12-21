@@ -103,6 +103,11 @@
         <label t-if="f.label and f.kind !== 'check' and f.kind !== 'info' and !f.no_label" class="form-label">
             <t t-esc="f.label"/><t t-if="f.kind === 'money' and currencyLabel(f)"> (<t t-esc="currencyLabel(f)"/>)</t>
             <span t-if="isRequired(f)" class="text-danger"> *</span>
+            <!-- 0.6.6 (owner, 2026-12-21: "job / workorder should link to the workorder"): what is picked, opened on
+                 its own page (a field's ``open``: {model, id, label}) -->
+            <a t-if="f.open and f.open.id" t-att-href="'/odoo/' + f.open.model + '/' + f.open.id"
+               class="o_mtbg_ef_open ms-2" t-on-click="(ev) => this.openPicked(ev, f.open)">
+                <i class="fa fa-external-link me-1"/><t t-esc="f.open.label or 'Open'"/></a>
         </label>
 
         <div t-if="f.kind === 'choice'" class="mtbg_choice_buttons" t-att-class="{'o_mtbg_ef_choice_row': f.name === 'paid_by'}" role="radiogroup">
