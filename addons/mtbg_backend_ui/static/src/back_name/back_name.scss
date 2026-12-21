@@ -1,0 +1,7 @@
+// the phone's top bar: "← where back goes", in the bar's own colours
+.o_mtbg_back {
+    color: inherit !important;
+    text-decoration: none !important;
+    max-width: 70vw;
+    .o_mtbg_back_name { font-size: 1.05rem; font-weight: 500; }
+}

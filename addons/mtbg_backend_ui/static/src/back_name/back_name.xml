@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- 0.6.5 (owner, 2026-12-21: "That top bar should act more like a navigator, so if you're in a bank transaction,
+         the label at the top should be to go back to that specific bank feed"): on a phone the top bar says where back
+         goes ("← Novo Checking"), not the page you are on; on a wide screen the breadcrumbs are Odoo's own -->
+    <t t-inherit="web.Breadcrumbs" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('o_back_button')]" position="attributes">
+            <attribute name="class" add="o_mtbg_back d-flex align-items-center gap-1 min-w-0" separator=" "/>
+            <attribute name="t-att-title">previousBreadcrumb.name and ('Back to ' + previousBreadcrumb.name)</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('o_back_button')]/i" position="after">
+            <span t-if="previousBreadcrumb.name" class="o_mtbg_back_name text-truncate" t-out="previousBreadcrumb.name"/>
+        </xpath>
+        <xpath expr="(//div[hasclass('o_last_breadcrumb_item')])[1]" position="attributes">
+            <attribute name="t-if">!env.isSmall</attribute>
+        </xpath>
+    </t>
+</templates>
