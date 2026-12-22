@@ -2,6 +2,11 @@
 
 Every version of this extension, newest first. Tags: `git tag -l 'mtbg_tours_forms-*'`.
 
+## 19.0.0.8.4 · 2026-12-22
+
+- **The newsletter no longer changes a language someone chose** (owner, 2026-12-22: "fix the newsletter language too"): subscribing sets the contact's language from the newsletter's language picker only while it is still open: Tours Core's rule (`res.partner._mtbg_lang_open`: nobody chose it, never one staff set by hand) where Core is installed; without Core, an empty language or the default every new contact gets, or a contact made in the same request. A new contact still gets the picked language; the subscription, tag and opt-ins are as before. New: `mtbg.form.fields._mtbg_newsletter_lang_open(partner)`.
+- Tests: `TestNewsletterLanguage` (an open language set; a chosen one kept; a new contact gets the pick; Core's rule used when there, and staff's language kept with Core installed).
+
 ## 19.0.0.8.2 · 2026-12-06
 
 - **"Subscribe to our Newsletter" opens the newsletter popup on every page** (owner, 2026-12-06: "Subscribe to newsletter doesn't popup newsletter form"): on pages its rule leaves out (tour and rental pages by default) the popup was not on the page at all, so the button did nothing. Now those pages carry the newsletter popup for its links only: it never opens by itself there (no 3 minutes, no leaving the page); the pages the rule takes are as before.

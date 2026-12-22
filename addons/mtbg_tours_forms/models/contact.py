@@ -221,13 +221,30 @@ class MtbgFormFields(models.AbstractModel):
         newsletter popup, and every form whose "Signs up for the newsletter" is on)."""
         lang = {'en': 'en_US', 'es': 'es_ES'}.get(values.get('language'))
         update = {'mtbg_newsletter': True, 'mtbg_newsletter_date': fields.Datetime.now()}
-        if lang and self.env['res.lang']._lang_get(lang):
+        # 19.0.0.8.4: the picked language becomes the contact's only while it is still open (a language staff set by
+        # hand is never changed by the website); a new contact gets it
+        if lang and self.env['res.lang']._lang_get(lang) and self._mtbg_newsletter_lang_open(partner):
             update['lang'] = lang
         tag = self.env['res.partner.category'].sudo().search([('name', '=', 'Newsletter')], limit=1) or \
             self.env['res.partner.category'].sudo().create({'name': 'Newsletter'})
         update['category_id'] = [(4, tag.id)]
         update.update(self._mtbg_opt_in_values(partner, values))
         partner.sudo().write(update)
+
+    @api.model
+    def _mtbg_newsletter_lang_open(self, partner):
+        """Whether the newsletter may set ``partner``'s language: Core's rule (``res.partner._mtbg_lang_open``:
+        nobody chose it, never one staff set) where it is installed; else the language is empty or the default every
+        new contact gets, or the contact was made in this same request."""
+        partner = partner.sudo()
+        rule = getattr(partner, '_mtbg_lang_open', None)
+        if rule is not None:
+            return rule()
+        default = self.env['ir.default'].sudo()._get('res.partner', 'lang') or \
+            self.env.company.partner_id.lang or 'en_US'
+        if not partner.lang or partner.lang == default:
+            return True
+        return bool(partner.create_date and partner.create_date == self.env.cr.now())
 
 
 class ResPartner(models.Model):
